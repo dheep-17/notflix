@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NotFlix — Farewell Edition</title>
+  <title>NotFlix</title>
   <style>
     :root {
       --bg: #141414;
@@ -1289,6 +1289,135 @@
       padding: 20px 26px 26px;
     }
 
+
+    .admin-section-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 8px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+
+    .admin-section-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #a3a3a3;
+      margin: 0 0 12px 0;
+    }
+
+    .admin-genre-add-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .admin-genre-add-row input {
+      flex: 1;
+      background: #141414;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      border-radius: 5px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+    }
+
+    .admin-genre-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 14px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .admin-genre-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 180px;
+      flex: 1;
+    }
+
+    .admin-genre-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .admin-genre-count {
+      font-size: 0.75rem;
+      color: #b3b3b3;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .admin-genre-edit-input {
+      flex: 1;
+      min-width: 160px;
+      background: #101010;
+      border: 1px solid #e50914;
+      color: #ffffff;
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-size: 0.9rem;
+    }
+
+    .admin-settings-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 720px) {
+      .admin-settings-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .admin-setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .admin-setting-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .admin-setting-desc {
+      font-size: 0.8rem;
+      color: #9a9a9a;
+      margin-top: 2px;
+    }
+
+    .admin-tool-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .admin-cat-filter {
+      background: #141414;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      border-radius: 5px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      min-width: 180px;
+    }
+
     .admin-pane.active {
       display: block;
     }
@@ -2310,126 +2439,183 @@
           <p id="admin-sync-status">Connecting to Supabase cloud...</p>
         </div>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-          <button type="button" class="btn-dark btn-sm" id="admin-sync-btn">Sync Cloud</button>
-          <button type="button" class="btn-dark btn-sm" id="admin-clear-cache-btn">Clear Cache</button>
-          <button type="button" class="btn-dark btn-sm" id="admin-export-offline-btn">Export Offline HTML</button>
           <button type="button" class="btn-red btn-sm" id="admin-new-btn">+ Add New Show</button>
         </div>
       </div>
 
       <div class="admin-tabs">
-        <button type="button" class="admin-tab active" data-admin-tab="manage">Manage Catalog (<span id="admin-total-count">48</span>)</button>
+        <button type="button" class="admin-tab active" data-admin-tab="manage">Shows (<span id="admin-total-count">48</span>)</button>
+        <button type="button" class="admin-tab" data-admin-tab="genres">Genres (<span id="admin-genres-count">6</span>)</button>
         <button type="button" class="admin-tab" data-admin-tab="editor" id="admin-editor-tab-label">Add / Edit Show</button>
+        <button type="button" class="admin-tab" data-admin-tab="settings">Settings &amp; Sync</button>
       </div>
 
+      <!-- TAB 1: SHOWS -->
       <div class="admin-pane active" id="admin-pane-manage">
         <div class="admin-toolbar">
-          <input type="text" id="admin-search-input" class="admin-search" placeholder="Search any show to edit or remove..." />
-          <label class="checkbox-row" style="margin: 0; cursor: pointer;">
-            <input type="checkbox" id="admin-inline-toggle" />
-            <span>Show Edit/Delete inside show popups</span>
-          </label>
-          <label class="checkbox-row" style="margin: 0; cursor: pointer;">
-            <input type="checkbox" id="admin-throbber-toggle" checked />
-            <span>99% Loading Throbber</span>
-          </label>
-          <label class="checkbox-row" style="margin: 0; gap: 6px;">
-            <span>Duration:</span>
-            <select id="admin-throbber-secs" style="background:#181818;color:#fff;border:1px solid rgba(255,255,255,0.22);border-radius:4px;padding:4px 8px;font-size:0.82rem;">
-              <option value="1">1 sec</option>
-              <option value="2">2 sec</option>
-              <option value="3">3 sec</option>
-              <option value="4">4 sec</option>
-              <option value="5">5 sec</option>
-            </select>
-          </label>
+          <input type="text" id="admin-search-input" class="admin-search" placeholder="Search any show to edit or delete..." />
+          <select id="admin-cat-filter" class="admin-cat-filter" aria-label="Filter by genre">
+            <option value="ALL">All Genres</option>
+          </select>
         </div>
         <div class="admin-list" id="admin-list"></div>
       </div>
 
+      <!-- TAB 2: CUSTOM GENRES / ROWS -->
+      <div class="admin-pane" id="admin-pane-genres">
+        <div class="admin-section-card">
+          <div class="admin-section-title">Create Custom Genre Row</div>
+          <form id="admin-genre-form" class="admin-genre-add-row">
+            <input type="text" id="admin-new-genre-input" placeholder="Enter custom genre name (e.g., Class of '26 Dances, Farewell Awards)..." required />
+            <button type="submit" class="btn-red btn-sm">+ Add Genre</button>
+          </form>
+          <div class="admin-setting-desc">Every genre appears as its own horizontal row on NotFlix. Rename a genre anytime or click <strong>+ Add Show</strong> to place a show straight into it.</div>
+        </div>
+        <div id="admin-genres-list"></div>
+      </div>
+
+      <!-- TAB 3: ADD / EDIT SHOW -->
       <div class="admin-pane" id="admin-pane-editor">
         <form id="admin-show-form">
           <input type="hidden" id="edit-show-id" value="" />
-          <div class="form-grid">
-            <div class="form-group full">
-              <label for="show-title">Show Title *</label>
-              <input type="text" id="show-title" required placeholder="e.g., Class of 2026: The Finale" />
-            </div>
 
-            <div class="form-group">
-              <label for="show-platform">Series Badge</label>
-              <select id="show-platform">
-                <option value="Netflix">N Series Badge</option>
-                <option value="Standard">No Corner Badge</option>
-              </select>
-            </div>
+          <div class="admin-section-card">
+            <div class="admin-section-title">Show Details</div>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="show-title">Show Title *</label>
+                <input type="text" id="show-title" required placeholder="e.g., Class of 2026: The Finale" />
+              </div>
 
-            <div class="form-group">
-              <label for="show-category">Category Row</label>
-              <select id="show-category"></select>
-            </div>
+              <div class="form-group">
+                <label for="show-category">Genre Row *</label>
+                <div style="display: flex; gap: 6px;">
+                  <select id="show-category" style="flex: 1;"></select>
+                  <button type="button" class="btn-dark btn-sm" id="editor-quick-genre-btn" title="Create a new genre">+ New</button>
+                </div>
+              </div>
 
-            <div class="form-group">
-              <label for="show-years">Release Years</label>
-              <input type="text" id="show-years" value="2026" placeholder="e.g., 2013–2022" />
-            </div>
-
-            <div class="form-group">
-              <label for="show-seasons">Seasons</label>
-              <input type="text" id="show-seasons" value="1 Season" placeholder="e.g., 6 Seasons" />
-            </div>
-
-            <div class="form-group">
-              <label for="show-genre">Genre</label>
-              <input type="text" id="show-genre" value="Crime Drama" placeholder="e.g., Heist Thriller" />
-            </div>
-
-            <div class="form-group">
-              <label for="show-maturity">Maturity &amp; Match %</label>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <select id="show-maturity">
-                  <option value="A 18+">A 18+</option>
-                  <option value="U/A 16+">U/A 16+</option>
-                  <option value="U/A 13+">U/A 13+</option>
-                  <option value="TV-MA">TV-MA</option>
-                  <option value="TV-14">TV-14</option>
+              <div class="form-group">
+                <label for="show-platform">Series Badge</label>
+                <select id="show-platform">
+                  <option value="Netflix">N Series Badge</option>
+                  <option value="Standard">No Corner Badge</option>
                 </select>
-                <input type="number" id="show-match" value="98" min="50" max="100" />
+              </div>
+
+              <div class="form-group">
+                <label for="show-genre">Sub-Genre Label</label>
+                <input type="text" id="show-genre" value="Crime Drama" placeholder="e.g., Dance Performance" />
+              </div>
+
+              <div class="form-group">
+                <label for="show-years">Release Years</label>
+                <input type="text" id="show-years" value="2026" placeholder="e.g., 2013–2022" />
+              </div>
+
+              <div class="form-group">
+                <label for="show-seasons">Seasons / Duration</label>
+                <input type="text" id="show-seasons" value="1 Season" placeholder="e.g., 6 Seasons" />
+              </div>
+
+              <div class="form-group">
+                <label for="show-maturity">Maturity &amp; Match %</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                  <select id="show-maturity">
+                    <option value="A 18+">A 18+</option>
+                    <option value="U/A 16+">U/A 16+</option>
+                    <option value="U/A 13+">U/A 13+</option>
+                    <option value="TV-MA">TV-MA</option>
+                    <option value="TV-14">TV-14</option>
+                  </select>
+                  <input type="number" id="show-match" value="98" min="50" max="100" />
+                </div>
+              </div>
+
+              <div class="form-group full">
+                <label for="show-desc">Synopsis *</label>
+                <textarea id="show-desc" required placeholder="Write the show synopsis or farewell tribute..."></textarea>
               </div>
             </div>
+          </div>
 
-            <div class="form-group full">
-              <label for="show-desc">Synopsis *</label>
-              <textarea id="show-desc" required placeholder="Write the show synopsis or farewell tribute..."></textarea>
+          <div class="admin-section-card">
+            <div class="admin-section-title">Media &amp; Artwork (Lossless)</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="show-img-url">Poster / Backdrop URL</label>
+                <input type="text" id="show-img-url" placeholder="https://... (leave blank for cinematic title card)" />
+                <span class="helper-note">Or upload an image file (original quality):</span>
+                <input type="file" id="show-img-file" accept="image/*" />
+              </div>
+
+              <div class="form-group">
+                <label for="show-vid-url">Video URL (MP4 / WebM)</label>
+                <input type="text" id="show-vid-url" placeholder="https://.../video.mp4" />
+                <span class="helper-note">Or upload a video file:</span>
+                <input type="file" id="show-vid-file" accept="video/*" />
+              </div>
             </div>
+          </div>
 
-            <div class="form-group">
-              <label for="show-img-url">Poster / Backdrop URL</label>
-              <input type="text" id="show-img-url" placeholder="https://... (leave blank for cinematic title card)" />
-              <span class="helper-note">Or upload an image file:</span>
-              <input type="file" id="show-img-file" accept="image/*" />
+          <div class="admin-section-card">
+            <div class="admin-section-title">Playback &amp; Hero Options</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="show-throbber-mode">99% Loading Throbber (This Series)</label>
+                <select id="show-throbber-mode">
+                  <option value="default">Use Global Setting</option>
+                  <option value="on">Always ON for this series</option>
+                  <option value="off">Always OFF for this series</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="show-throbber-secs">Throbber Duration (This Series)</label>
+                <select id="show-throbber-secs">
+                  <option value="0">Use Global Duration</option>
+                  <option value="1">1 sec</option>
+                  <option value="2">2 sec</option>
+                  <option value="3">3 sec</option>
+                  <option value="4">4 sec</option>
+                  <option value="5">5 sec</option>
+                </select>
+              </div>
+
+              <div class="form-group full">
+                <label class="checkbox-row" style="cursor: pointer;">
+                  <input type="checkbox" id="show-featured" />
+                  <span>Feature this show in the main Hero Billboard</span>
+                </label>
+              </div>
             </div>
+          </div>
 
-            <div class="form-group">
-              <label for="show-vid-url">Video URL (MP4 / WebM)</label>
-              <input type="text" id="show-vid-url" placeholder="https://.../video.mp4" />
-              <span class="helper-note">Or upload a video file:</span>
-              <input type="file" id="show-vid-file" accept="video/*" />
+          <div class="modal-actions" style="margin-top: 14px;">
+            <button type="submit" class="btn-red" id="admin-save-btn">Save Show</button>
+            <button type="button" class="btn-dark" id="admin-cancel-edit-btn">Cancel</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB 4: SETTINGS & SYNC -->
+      <div class="admin-pane" id="admin-pane-settings">
+        <div class="admin-settings-grid">
+          <div class="admin-section-card">
+            <div class="admin-section-title">Playback &amp; Interface</div>
+            <div class="admin-setting-item">
+              <div>
+                <div style="font-weight: 600; font-size: 0.9rem;">99% Loading Throbber</div>
+                <div class="admin-setting-desc">Show red loading ring before intro (holds at 99% until key/click).</div>
+              </div>
+              <input type="checkbox" id="admin-throbber-toggle" checked style="width: 18px; height: 18px; cursor: pointer;" />
             </div>
-
-            <div class="form-group">
-              <label for="show-throbber-mode">99% Loading Throbber (This Series)</label>
-              <select id="show-throbber-mode">
-                <option value="default">Use Global Setting</option>
-                <option value="on">Always ON for this series</option>
-                <option value="off">Always OFF for this series</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="show-throbber-secs">Throbber Duration (This Series)</label>
-              <select id="show-throbber-secs">
-                <option value="0">Use Global Duration</option>
+            <div class="admin-setting-item">
+              <div>
+                <div style="font-weight: 600; font-size: 0.9rem;">Default Throbber Duration</div>
+                <div class="admin-setting-desc">Time to count from 0% to 99%.</div>
+              </div>
+              <select id="admin-throbber-secs" style="background:#141414;color:#fff;border:1px solid rgba(255,255,255,0.22);border-radius:4px;padding:6px 10px;font-size:0.85rem;">
                 <option value="1">1 sec</option>
                 <option value="2">2 sec</option>
                 <option value="3">3 sec</option>
@@ -2437,26 +2623,33 @@
                 <option value="5">5 sec</option>
               </select>
             </div>
-
-            <div class="form-group full">
-              <label class="checkbox-row" style="cursor: pointer;">
-                <input type="checkbox" id="show-featured" />
-                <span>Feature this show in the main Hero Billboard</span>
-              </label>
+            <div class="admin-setting-item">
+              <div>
+                <div style="font-weight: 600; font-size: 0.9rem;">Inline Popup Edit/Delete</div>
+                <div class="admin-setting-desc">Show Edit &amp; Delete buttons inside show detail popups.</div>
+              </div>
+              <input type="checkbox" id="admin-inline-toggle" style="width: 18px; height: 18px; cursor: pointer;" />
             </div>
           </div>
 
-          <div class="modal-actions" style="margin-top: 16px;">
-            <button type="submit" class="btn-red" id="admin-save-btn">Save Show</button>
-            <button type="button" class="btn-dark" id="admin-cancel-edit-btn">Cancel</button>
+          <div class="admin-section-card">
+            <div class="admin-section-title">Cloud Sync &amp; Offline Bundle</div>
+            <div class="admin-tool-stack">
+              <button type="button" class="btn-dark" id="admin-sync-btn" style="width: 100%; justify-content: center;">Sync Now from Supabase Cloud</button>
+              <button type="button" class="btn-red" id="admin-export-offline-btn" style="width: 100%; justify-content: center;">Export Offline Single-File index.html</button>
+              <button type="button" class="btn-dark" id="admin-clear-cache-btn" style="width: 100%; justify-content: center;">Clear Local Cache &amp; Resync</button>
+            </div>
+            <div class="admin-setting-desc" style="margin-top: 10px;">
+              <strong>Export Offline HTML</strong> embeds every custom poster, dance video, and custom genre directly into one standalone <code>index.html</code> file that works with zero internet.
+            </div>
           </div>
-        </form>
+        </div>
       </div>
 
     </div>
   </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast"  role="status" aria-live="polite"></div>
 
   <script id="notflix-baked-state">/*__NOTFLIX_BAKED_STATE__*/</script>
 
@@ -2516,7 +2709,7 @@
     };
 
 
-    const CATEGORIES = [
+    const DEFAULT_CATEGORIES = [
       "Trending Now",
       "Action & Binge-Worthy Hits",
       "Crime, Heists & Cartels",
@@ -3331,6 +3524,7 @@
 
     const STORAGE_CATALOG = "notflix_farewell_catalog_v4";
     const STORAGE_WATCHLIST = "notflix_farewell_watchlist_v4";
+    const STORAGE_CATEGORIES = "notflix_farewell_categories_v1";
     const STORAGE_THROBBER = "notflix_throbber_enabled_v1";
     const BAKED_STATE = window.NOTFLIX_BAKED_STATE || null;
     const IS_OFFLINE_BUNDLE = Boolean(BAKED_STATE && Array.isArray(BAKED_STATE.shows));
@@ -3447,6 +3641,29 @@
         if (s.platform && s.platform !== "Standard") s.platform = "Netflix";
         if (catRename[s.category]) s.category = catRename[s.category];
       });
+    }
+
+    let categories = (IS_OFFLINE_BUNDLE && Array.isArray(BAKED_STATE.categories) && BAKED_STATE.categories.length > 0)
+      ? [...BAKED_STATE.categories]
+      : loadJSON(STORAGE_CATEGORIES, null);
+    if (!Array.isArray(categories) || categories.length === 0) {
+      categories = [...DEFAULT_CATEGORIES];
+    }
+
+    function syncCategoriesWithCatalog() {
+      let changed = false;
+      catalog.forEach((s) => {
+        if (s.category && !categories.includes(s.category)) {
+          categories.push(s.category);
+          changed = true;
+        }
+      });
+      if (changed) saveJSON(STORAGE_CATEGORIES, categories);
+    }
+    syncCategoriesWithCatalog();
+
+    function persistCategories() {
+      saveJSON(STORAGE_CATEGORIES, categories);
     }
 
     const SVG_ICONS = {
@@ -3687,6 +3904,7 @@
 
         const bakedObj = {
           shows: packedShows,
+          categories: [...categories],
           watchlist: Array.from(watchlist),
           throbberEnabled,
           throbberSeconds,
@@ -3821,6 +4039,7 @@
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length > 0 && Array.isArray(rows[0].shows) && rows[0].shows.length > 0) {
           catalog = normalizeShows(rows[0].shows);
+          syncCategoriesWithCatalog();
           saveJSON(STORAGE_CATALOG, catalog);
           if (Array.isArray(rows[0].watchlist)) {
             watchlist = new Set(rows[0].watchlist);
@@ -4359,7 +4578,7 @@
       }
 
       // 3. Curated Category Rows (+ any custom categories added in Admin)
-      const allCats = [...CATEGORIES];
+      const allCats = [...categories];
       catalog.forEach((s) => {
         if (s.category && !allCats.includes(s.category)) {
           allCats.unshift(s.category);
@@ -4550,49 +4769,82 @@
     }
 
     /* Hidden Admin Console Logic */
+    let editingGenreIndex = -1;
+
     function populateAdminCategories() {
       const select = document.getElementById("show-category");
-      select.innerHTML = "";
-      CATEGORIES.forEach((cat) => {
-        const opt = document.createElement("option");
-        opt.value = cat;
-        opt.textContent = cat;
-        select.appendChild(opt);
-      });
+      const currentVal = select ? select.value : "";
+      if (select) {
+        select.innerHTML = "";
+        categories.forEach((cat) => {
+          const opt = document.createElement("option");
+          opt.value = cat;
+          opt.textContent = cat;
+          select.appendChild(opt);
+        });
+        if (currentVal && categories.includes(currentVal)) {
+          select.value = currentVal;
+        }
+      }
+
+      const filterSel = document.getElementById("admin-cat-filter");
+      if (filterSel) {
+        const prevFilter = filterSel.value || "ALL";
+        filterSel.innerHTML = `<option value="ALL">All Genres (${categories.length})</option>`;
+        categories.forEach((cat) => {
+          const opt = document.createElement("option");
+          opt.value = cat;
+          opt.textContent = cat;
+          filterSel.appendChild(opt);
+        });
+        filterSel.value = (prevFilter === "ALL" || categories.includes(prevFilter)) ? prevFilter : "ALL";
+      }
+
+      const genresCountEl = document.getElementById("admin-genres-count");
+      if (genresCountEl) genresCountEl.textContent = String(categories.length);
     }
 
     function setAdminTab(tabName) {
       document.querySelectorAll(".admin-tab").forEach((t) => {
         t.classList.toggle("active", t.dataset.adminTab === tabName);
       });
-      document.getElementById("admin-pane-manage").classList.toggle("active", tabName === "manage");
-      document.getElementById("admin-pane-editor").classList.toggle("active", tabName === "editor");
+      ["manage", "genres", "editor", "settings"].forEach((pane) => {
+        const el = document.getElementById(`admin-pane-${pane}`);
+        if (el) el.classList.toggle("active", tabName === pane);
+      });
+      if (tabName === "genres") renderAdminGenres();
     }
 
     function openAdminPanel(tab = "manage") {
       adminUnlocked = true;
       populateAdminCategories();
       renderAdminList();
+      renderAdminGenres();
       setAdminTab(tab);
       document.getElementById("admin-modal").classList.add("open");
     }
 
     function closeAdminPanel() {
+      editingGenreIndex = -1;
       document.getElementById("admin-modal").classList.remove("open");
     }
 
-    function openAdminEditorForNew() {
+    function openAdminEditorForNew(preselectCategory = "") {
+      populateAdminCategories();
       document.getElementById("edit-show-id").value = "";
       document.getElementById("admin-show-form").reset();
+      if (preselectCategory && categories.includes(preselectCategory)) {
+        document.getElementById("show-category").value = preselectCategory;
+      }
       document.getElementById("show-years").value = "2026";
       document.getElementById("show-seasons").value = "1 Season";
-      document.getElementById("show-genre").value = "Farewell Special";
+      document.getElementById("show-genre").value = preselectCategory || "Farewell Special";
       document.getElementById("show-maturity").value = "U/A 13+";
       document.getElementById("show-match").value = 99;
       document.getElementById("show-throbber-mode").value = "default";
       document.getElementById("show-throbber-secs").value = "0";
       document.getElementById("show-featured").checked = false;
-      document.getElementById("admin-editor-tab-label").textContent = "Add New Show";
+      document.getElementById("admin-editor-tab-label").textContent = "Add / Edit Show";
       document.getElementById("admin-save-btn").textContent = "Add Show";
       setAdminTab("editor");
     }
@@ -4612,8 +4864,8 @@
       document.getElementById("show-maturity").value = show.maturity || "A 18+";
       document.getElementById("show-match").value = show.match || 96;
       document.getElementById("show-desc").value = show.desc || "";
-      document.getElementById("show-img-url").value = show.image && !show.image.startsWith("data:") ? show.image : "";
-      document.getElementById("show-vid-url").value = show.video && !show.video.startsWith("blob:") ? show.video : "";
+      document.getElementById("show-img-url").value = show.image && !show.image.startsWith("data:") && !show.image.startsWith("blob:") ? show.image : "";
+      document.getElementById("show-vid-url").value = show.video && !show.video.startsWith("data:") && !show.video.startsWith("blob:") ? show.video : "";
       document.getElementById("show-img-file").value = "";
       document.getElementById("show-vid-file").value = "";
       document.getElementById("show-throbber-mode").value = show.throbberMode || "default";
@@ -4623,6 +4875,174 @@
       document.getElementById("admin-editor-tab-label").textContent = `Editing: ${show.title}`;
       document.getElementById("admin-save-btn").textContent = "Save Changes";
       openAdminPanel("editor");
+    }
+
+    function addCustomGenre(rawName) {
+      const name = (rawName || "").trim();
+      if (!name) return false;
+      if (categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+        showToast(`Genre "${name}" already exists`);
+        return false;
+      }
+      categories.push(name);
+      persistCategories();
+      populateAdminCategories();
+      renderAdminGenres();
+      renderCatalog();
+      showToast(`Added genre "${name}"`);
+      return true;
+    }
+
+    function renameCustomGenre(idx, rawNewName) {
+      const newName = (rawNewName || "").trim();
+      const oldName = categories[idx];
+      if (!oldName || !newName) return;
+      if (newName === oldName) {
+        editingGenreIndex = -1;
+        renderAdminGenres();
+        return;
+      }
+      if (categories.some((c, i) => i !== idx && c.toLowerCase() === newName.toLowerCase())) {
+        showToast(`Genre "${newName}" already exists`);
+        return;
+      }
+      categories[idx] = newName;
+      let moved = 0;
+      catalog.forEach((s) => {
+        if (s.category === oldName) {
+          s.category = newName;
+          moved += 1;
+        }
+      });
+      editingGenreIndex = -1;
+      persistCategories();
+      if (moved > 0) persistCatalog();
+      populateAdminCategories();
+      renderAdminGenres();
+      renderAdminList();
+      renderCatalog();
+      showToast(`Renamed "${oldName}" to "${newName}"`);
+    }
+
+    function deleteCustomGenre(idx) {
+      if (categories.length <= 1) {
+        showToast("At least one genre row is required");
+        return;
+      }
+      const removed = categories[idx];
+      categories.splice(idx, 1);
+      const fallback = categories[0];
+      let moved = 0;
+      catalog.forEach((s) => {
+        if (s.category === removed) {
+          s.category = fallback;
+          moved += 1;
+        }
+      });
+      editingGenreIndex = -1;
+      persistCategories();
+      if (moved > 0) persistCatalog();
+      populateAdminCategories();
+      renderAdminGenres();
+      renderAdminList();
+      renderCatalog();
+      showToast(moved > 0 ? `Deleted "${removed}" (moved ${moved} show${moved === 1 ? "" : "s"} to "${fallback}")` : `Deleted genre "${removed}"`);
+    }
+
+    function renderAdminGenres() {
+      const wrap = document.getElementById("admin-genres-list");
+      const countEl = document.getElementById("admin-genres-count");
+      if (countEl) countEl.textContent = String(categories.length);
+      if (!wrap) return;
+      wrap.innerHTML = "";
+
+      categories.forEach((cat, idx) => {
+        const count = catalog.filter((s) => s.category === cat).length;
+        const row = document.createElement("div");
+        row.className = "admin-genre-row";
+
+        if (editingGenreIndex === idx) {
+          const input = document.createElement("input");
+          input.type = "text";
+          input.className = "admin-genre-edit-input";
+          input.value = cat;
+          input.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              renameCustomGenre(idx, input.value);
+            } else if (ev.key === "Escape") {
+              editingGenreIndex = -1;
+              renderAdminGenres();
+            }
+          });
+
+          const actions = document.createElement("div");
+          actions.className = "admin-row-actions";
+
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "btn-red btn-sm";
+          saveBtn.textContent = "Save";
+          saveBtn.addEventListener("click", () => renameCustomGenre(idx, input.value));
+
+          const cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "btn-dark btn-sm";
+          cancelBtn.textContent = "Cancel";
+          cancelBtn.addEventListener("click", () => {
+            editingGenreIndex = -1;
+            renderAdminGenres();
+          });
+
+          actions.appendChild(saveBtn);
+          actions.appendChild(cancelBtn);
+          row.appendChild(input);
+          row.appendChild(actions);
+          wrap.appendChild(row);
+          setTimeout(() => { input.focus(); input.select(); }, 20);
+          return;
+        }
+
+        const info = document.createElement("div");
+        info.className = "admin-genre-info";
+        info.innerHTML = `
+          <span class="admin-genre-name">${cat}</span>
+          <span class="admin-genre-count">${count} ${count === 1 ? "show" : "shows"}</span>
+        `;
+
+        const actions = document.createElement("div");
+        actions.className = "admin-row-actions";
+
+        const addShowBtn = document.createElement("button");
+        addShowBtn.type = "button";
+        addShowBtn.className = "btn-red btn-sm";
+        addShowBtn.textContent = "+ Add Show";
+        addShowBtn.addEventListener("click", () => openAdminEditorForNew(cat));
+
+        const renameBtn = document.createElement("button");
+        renameBtn.type = "button";
+        renameBtn.className = "btn-dark btn-sm";
+        renameBtn.textContent = "Rename";
+        renameBtn.addEventListener("click", () => {
+          editingGenreIndex = idx;
+          renderAdminGenres();
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger btn-sm";
+        delBtn.textContent = "Delete";
+        delBtn.disabled = categories.length <= 1;
+        delBtn.addEventListener("click", () => deleteCustomGenre(idx));
+
+        actions.appendChild(addShowBtn);
+        actions.appendChild(renameBtn);
+        actions.appendChild(delBtn);
+
+        row.appendChild(info);
+        row.appendChild(actions);
+        wrap.appendChild(row);
+      });
     }
 
     function deleteShowById(showId) {
@@ -4637,22 +5057,26 @@
       updateWatchlistCount();
       renderCatalog();
       renderAdminList();
+      renderAdminGenres();
       showToast(`Deleted "${target.title}"`);
     }
 
     function renderAdminList() {
       const q = (document.getElementById("admin-search-input").value || "").trim().toLowerCase();
+      const catFilterEl = document.getElementById("admin-cat-filter");
+      const catFilter = catFilterEl ? catFilterEl.value : "ALL";
       document.getElementById("admin-total-count").textContent = String(catalog.length);
       const listEl = document.getElementById("admin-list");
       listEl.innerHTML = "";
 
       const rows = catalog.filter((s) => {
+        if (catFilter !== "ALL" && s.category !== catFilter) return false;
         if (!q) return true;
         return `${s.title} ${s.platform} ${s.category} ${s.genre}`.toLowerCase().includes(q);
       });
 
       if (rows.length === 0) {
-        listEl.innerHTML = `<div style="padding: 24px; text-align: center; color: #888;">No shows match "${q}".</div>`;
+        listEl.innerHTML = `<div style="padding: 24px; text-align: center; color: #888;">No shows match your filter.</div>`;
         return;
       }
 
@@ -4939,6 +5363,21 @@
     document.getElementById("admin-new-btn").addEventListener("click", openAdminEditorForNew);
     document.getElementById("admin-cancel-edit-btn").addEventListener("click", () => setAdminTab("manage"));
     document.getElementById("admin-search-input").addEventListener("input", renderAdminList);
+    document.getElementById("admin-cat-filter").addEventListener("change", renderAdminList);
+    document.getElementById("admin-genre-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("admin-new-genre-input");
+      if (addCustomGenre(inp.value)) {
+        inp.value = "";
+      }
+    });
+    document.getElementById("editor-quick-genre-btn").addEventListener("click", () => {
+      setAdminTab("genres");
+      setTimeout(() => {
+        const inp = document.getElementById("admin-new-genre-input");
+        if (inp) inp.focus();
+      }, 30);
+    });
     document.getElementById("admin-inline-toggle").addEventListener("change", (e) => {
       adminInlineControls = e.target.checked;
     });
@@ -5096,6 +5535,7 @@
       persistCatalog();
       renderCatalog();
       renderAdminList();
+      renderAdminGenres();
       setAdminTab("manage");
     });
 
