@@ -2822,6 +2822,8 @@
             <div class="admin-section-title">Cloud Sync &amp; Offline Bundle</div>
             <div class="admin-tool-stack">
               <button type="button" class="btn-dark" id="admin-sync-btn" style="width: 100%; justify-content: center;">Sync Now from Supabase Cloud</button>
+              <button type="button" class="btn-dark" id="admin-diagnose-btn" style="width: 100%; justify-content: center;">Test Backend &amp; Storage (Diagnose Images)</button>
+              <div id="admin-diag-output" style="display:none;font-size:0.78rem;line-height:1.45;background:#101010;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:10px 12px;color:#d8d8d8;white-space:pre-wrap;"></div>
               <button type="button" class="btn-red" id="admin-export-offline-btn" style="width: 100%; justify-content: center;">Export Offline Single-File index.html</button>
               <button type="button" class="btn-dark" id="admin-clear-cache-btn" style="width: 100%; justify-content: center;">Clear Local Cache &amp; Resync</button>
             </div>
@@ -4171,9 +4173,22 @@
       } catch (e) {}
     }
 
+    function sanitizeCatalogForCloud(list) {
+      return list.map((s) => {
+        const copy = { ...s };
+        delete copy._idbImage;
+        delete copy._idbVideo;
+        delete copy._idbMusic;
+        if (copy.image && (copy.image.startsWith("blob:") || copy.image.startsWith("idb://"))) copy.image = "";
+        if (copy.video && (copy.video.startsWith("blob:") || copy.video.startsWith("idb://"))) copy.video = "";
+        if (copy.music && (copy.music.startsWith("blob:") || copy.music.startsWith("idb://"))) copy.music = "";
+        return copy;
+      });
+    }
+
     async function uploadMediaToSupabase(file, folder) {
       try {
-        const ext = (file.name.split(".").pop() || (folder === "videos" ? "mp4" : "jpg")).replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+        const ext = (file.name.split(".").pop() || (folder === "videos" ? "mp4" : folder === "music" ? "mp3" : "jpg")).replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
         const safePath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
         const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${safePath}`, {
           method: "POST",
@@ -4184,11 +4199,115 @@
           }),
           body: file
         });
-        if (!res.ok) return null;
-        return `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${safePath}`;
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => "");
+          let msg = `HTTP ${res.status}`;
+          try {
+            const j = JSON.parse(errTxt);
+            if (j.message || j.error) msg += `: ${j.message || j.error}`;
+          } catch (e) {
+            if (errTxt) msg += `: ${errTxt.slice(0, 80)}`;
+          }
+          setAdminSyncStatus(`Storage upload failed (${msg})`, "#ff9f43");
+          showToast(`Supabase Storage error (${msg}) — saved offline instead`);
+          return null;
+        }
+        const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${safePath}`;
+        // Verify public read works (catches private bucket / missing SELECT policy immediately)
+        try {
+          const chk = await fetch(publicUrl, { method: "HEAD" });
+          if (!chk.ok) {
+            setAdminSyncStatus(`Bucket "${SUPABASE_BUCKET}" is not public (HTTP ${chk.status})`, "#ff9f43");
+            showToast(`Uploaded, but bucket "${SUPABASE_BUCKET}" is private (HTTP ${chk.status})! Turn Public bucket ON.`);
+          }
+        } catch (e) {}
+        return publicUrl;
       } catch (e) {
+        setAdminSyncStatus(`Storage offline (${e.message}) — saved locally`, "#ff9f43");
         return null;
       }
+    }
+
+    async function diagnoseSupabaseBackend() {
+      const box = document.getElementById("admin-diag-output");
+      if (!box) return;
+      box.style.display = "block";
+      box.textContent = "Running Supabase backend checks...";
+      const lines = [];
+
+      // 1. Check Table Read
+      try {
+        const r1 = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?id=eq.main&select=id,updated_at`, {
+          method: "GET",
+          headers: sbHeaders({ "Accept": "application/json" })
+        });
+        if (r1.ok) {
+          const d = await r1.json();
+          lines.push(`1. Table (${SUPABASE_TABLE}) READ: OK (${Array.isArray(d) ? d.length : 0} row)`);
+        } else {
+          const t = await r1.text().catch(() => "");
+          lines.push(`1. Table (${SUPABASE_TABLE}) READ: FAIL HTTP ${r1.status} ${t.slice(0, 90)}`);
+        }
+      } catch (e) {
+        lines.push(`1. Table (${SUPABASE_TABLE}) READ: NETWORK ERROR (${e.message})`);
+      }
+
+      // 2. Check Storage Upload + Public Read + Delete
+      const testPath = `posters/diag-${Date.now()}.png`;
+      const pngBytes = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="), c => c.charCodeAt(0));
+      const testBlob = new Blob([pngBytes], { type: "image/png" });
+      let uploadedOk = false;
+      try {
+        const uRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${testPath}`, {
+          method: "POST",
+          headers: sbHeaders({ "Content-Type": "image/png", "x-upsert": "true" }),
+          body: testBlob
+        });
+        if (uRes.ok) {
+          uploadedOk = true;
+          lines.push(`2. Storage (${SUPABASE_BUCKET}) UPLOAD: OK`);
+        } else {
+          const t = await uRes.text().catch(() => "");
+          lines.push(`2. Storage (${SUPABASE_BUCKET}) UPLOAD: FAIL HTTP ${uRes.status} ${t.slice(0, 100)}`);
+        }
+      } catch (e) {
+        lines.push(`2. Storage (${SUPABASE_BUCKET}) UPLOAD: NETWORK ERROR (${e.message})`);
+      }
+
+      if (uploadedOk) {
+        const pubUrl = `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${testPath}`;
+        try {
+          const pRes = await fetch(pubUrl, { method: "GET" });
+          if (pRes.ok) {
+            lines.push(`3. Storage (${SUPABASE_BUCKET}) PUBLIC IMAGE READ: OK`);
+          } else {
+            const t = await pRes.text().catch(() => "");
+            lines.push(`3. Storage (${SUPABASE_BUCKET}) PUBLIC IMAGE READ: FAIL HTTP ${pRes.status} (Turn "Public bucket" ON & add SELECT policy!) ${t.slice(0, 80)}`);
+          }
+        } catch (e) {
+          lines.push(`3. Storage (${SUPABASE_BUCKET}) PUBLIC IMAGE READ: ERROR (${e.message})`);
+        }
+
+        try {
+          const dRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${testPath}`, {
+            method: "DELETE",
+            headers: sbHeaders()
+          });
+          lines.push(`4. Storage (${SUPABASE_BUCKET}) DELETE: ${dRes.ok ? "OK" : "FAIL HTTP " + dRes.status}`);
+        } catch (e) {
+          lines.push(`4. Storage (${SUPABASE_BUCKET}) DELETE: ERROR (${e.message})`);
+        }
+      }
+
+      // 3. Check current catalog image health
+      const badUrls = catalog.filter((s) => s.image && (s.image.startsWith("blob:") || s.image.includes("/notflix-media/"))).length;
+      if (badUrls > 0) {
+        lines.push(`5. Catalog check: ${badUrls} show(s) have stale blob: or old /notflix-media/ URLs.`);
+      } else {
+        lines.push(`5. Catalog check: All ${catalog.length} show image references look clean.`);
+      }
+
+      box.textContent = lines.join("\n");
     }
 
     async function pushToSupabase(silent = true) {
@@ -4198,7 +4317,7 @@
       try {
         const payload = {
           id: "main",
-          shows: catalog,
+          shows: sanitizeCatalogForCloud(catalog),
           watchlist: Array.from(watchlist),
           updated_at: new Date().toISOString()
         };
@@ -4236,7 +4355,12 @@
         if (!res.ok) { const txt = await res.text().catch(() => ""); throw new Error(`HTTP ${res.status}${txt ? ": " + txt.slice(0, 80) : ""}`); }
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length > 0 && Array.isArray(rows[0].shows) && rows[0].shows.length > 0) {
-          catalog = normalizeShows(rows[0].shows);
+          catalog = normalizeShows(rows[0].shows).map((s) => {
+            if (s.image && s.image.startsWith("blob:")) s.image = "";
+            if (s.video && s.video.startsWith("blob:")) s.video = "";
+            if (s.music && s.music.startsWith("blob:")) s.music = "";
+            return s;
+          });
           syncCategoriesWithCatalog();
           saveJSON(STORAGE_CATALOG, catalog);
           if (Array.isArray(rows[0].watchlist)) {
@@ -4281,11 +4405,27 @@
       }
     }
 
-    function getShowImage(show, isPortrait = false) {
-      if (show.image) return show.image;
+    function getFallbackShowImage(show, isPortrait = false) {
       if (show.heroImage) return show.heroImage;
       if (CARD_IMAGES[show.id]) return CARD_IMAGES[show.id];
       return buildKeyArtSvg(show, isPortrait);
+    }
+
+    function getShowImage(show, isPortrait = false) {
+      if (show.image && !show.image.startsWith("idb://") && !show.image.startsWith("blob:")) {
+        return show.image;
+      }
+      if (show.image && show.image.startsWith("blob:") && show._idbImage) {
+        return show.image;
+      }
+      return getFallbackShowImage(show, isPortrait);
+    }
+
+    function applyImageFallback(imgEl, show, isPortrait = false) {
+      imgEl.onerror = () => {
+        imgEl.onerror = null;
+        imgEl.src = getFallbackShowImage(show, isPortrait);
+      };
     }
 
     function getFeaturedShows() {
@@ -4366,7 +4506,16 @@
 
       const preloader = new Image();
       preloader.onload = applySwap;
-      preloader.onerror = applySwap;
+      preloader.onerror = () => {
+        const currentShow = getFeaturedShows()[heroIndex];
+        const fallbackUrl = currentShow ? getFallbackShowImage(currentShow) : "";
+        if (fallbackUrl && fallbackUrl !== url) {
+          heroCurrentBgUrl = "";
+          setHeroBackdrop(fallbackUrl);
+        } else {
+          applySwap();
+        }
+      };
       preloader.src = url;
       if (preloader.complete && preloader.naturalWidth > 0) {
         applySwap();
@@ -4448,6 +4597,7 @@
       thumbWrap.className = "card-thumb-wrap";
 
       const img = document.createElement("img");
+      applyImageFallback(img, show);
       img.src = getShowImage(show);
       img.alt = show.title;
       img.loading = "lazy";
@@ -4829,6 +4979,7 @@
       } else {
         const imgEl = document.createElement("img");
         imgEl.className = "modal-img";
+        applyImageFallback(imgEl, show);
         imgEl.src = getShowImage(show);
         imgEl.alt = show.title;
         const fade = document.createElement("div");
@@ -5396,6 +5547,7 @@
 
         const img = document.createElement("img");
         img.className = "admin-thumb";
+        applyImageFallback(img, show);
         img.src = getShowImage(show);
         img.alt = show.title;
 
@@ -6307,6 +6459,8 @@
     document.getElementById("admin-sync-btn").addEventListener("click", () => {
       pullFromSupabase(false);
     });
+
+    document.getElementById("admin-diagnose-btn").addEventListener("click", diagnoseSupabaseBackend);
 
     document.getElementById("admin-clear-cache-btn").addEventListener("click", async () => {
       try {
