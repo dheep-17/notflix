@@ -2359,7 +2359,12 @@
       border-top: 1px solid rgba(255, 255, 255, 0.12);
       margin: 6px 0;
     }
-  </style>
+      /* Hide every scrollbar (scrolling by wheel, touch and keys still works) */
+    * { scrollbar-width: none; -ms-overflow-style: none; }
+    *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    #admin-modal.no-folder .admin-tabs { display: none; }
+    #admin-modal.no-folder #admin-pane-settings .admin-section-card:not(#folder-card) { display: none; }
+</style>
 </head>
 <body>
   <!-- Full-Screen Intro Video Overlay (2s throbber -> HD intro before shows) -->
@@ -2547,7 +2552,7 @@
       <div class="admin-header">
         <div class="admin-title-group">
           <h2 id="admin-heading">NotFlix Admin Console</h2>
-          <p id="admin-sync-status">Connecting to Supabase cloud...</p>
+          <p id="admin-sync-status">Not connected</p>
         </div>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
           <button type="button" class="btn-red btn-sm" id="admin-new-btn">+ Add New Show</button>
@@ -2559,7 +2564,7 @@
         <button type="button" class="admin-tab" data-admin-tab="genres">Genres (<span id="admin-genres-count">6</span>)</button>
         <button type="button" class="admin-tab" data-admin-tab="editor" id="admin-editor-tab-label">Add / Edit Show</button>
         <button type="button" class="admin-tab" data-admin-tab="control">Control Sheet</button>
-        <button type="button" class="admin-tab" data-admin-tab="settings">Settings &amp; Sync</button>
+        <button type="button" class="admin-tab" data-admin-tab="settings">Settings & Backdrop</button>
       </div>
 
       <!-- TAB 1: SHOWS -->
@@ -2666,6 +2671,13 @@
                 <input type="text" id="show-vid-url" placeholder="https://.../video.mp4" />
                 <span class="helper-note">Or upload a video file:</span>
                 <input type="file" id="show-vid-file" accept="video/*" />
+                <label for="show-slides">Extra photos / videos (any number, played in file-name order)</label>
+                <input type="file" id="show-slides" accept="image/*,video/*" multiple />
+                <label><input type="checkbox" id="show-slides-clear" /> Remove saved extras</label>
+                <label for="show-advance">When a video ends</label>
+                <select id="show-advance"><option value="loop">Loop until I press Right arrow</option><option value="auto">Go to next automatically (photos: 6 seconds)</option></select>
+                <label for="show-end">Right arrow on the last item</label>
+                <select id="show-end"><option value="home">Exit to home page</option><option value="stay">Stay on it</option></select>
               </div>
             </div>
           </div>
@@ -2787,6 +2799,16 @@
       <!-- TAB 4: SETTINGS & SYNC -->
       <div class="admin-pane" id="admin-pane-settings">
         <div class="admin-settings-grid">
+          <div class="admin-section-card" id="folder-card">
+            <div class="admin-section-title">Data Folder (log file + media)</div>
+            <div class="admin-setting-desc" id="folder-status" style="margin-bottom: 8px;">Not connected. Choose the folder that contains index.html. Everything else in the admin console unlocks after you connect.</div>
+            <div class="admin-tool-stack">
+              <button type="button" class="btn-red" id="connect-folder-btn" style="width: 100%; justify-content: center;">Connect data folder</button>
+              <button type="button" class="btn-dark" id="forget-folder-btn" style="width: 100%; justify-content: center; display: none;">Forget folder and choose another</button>
+            </div>
+            <div class="admin-setting-desc" style="margin-top: 10px;">Chrome or Edge only. You may need to reconnect each time the page is opened. Connecting asks for your admin passcode (the first time, you set it).</div>
+          </div>
+
           <div class="admin-section-card">
             <div class="admin-section-title">Playback &amp; Interface</div>
             <div class="admin-setting-item">
@@ -2819,13 +2841,60 @@
           </div>
 
           <div class="admin-section-card">
-            <div class="admin-section-title">Cloud Sync &amp; Offline Bundle</div>
+            <div class="admin-section-title">Backdrop (shortcut)</div>
+            <div class="admin-setting-desc" id="backdrop-status" style="margin-bottom: 8px;">No backdrop uploaded.</div>
             <div class="admin-tool-stack">
-              <button type="button" class="btn-dark" id="admin-sync-btn" style="width: 100%; justify-content: center;">Sync Now from Supabase Cloud</button>
-              <button type="button" class="btn-dark" id="admin-diagnose-btn" style="width: 100%; justify-content: center;">Test Backend &amp; Storage (Diagnose Images)</button>
-              <div id="admin-diag-output" style="display:none;font-size:0.78rem;line-height:1.45;background:#101010;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:10px 12px;color:#d8d8d8;white-space:pre-wrap;"></div>
+              <input type="file" id="backdrop-file" accept="image/*,video/*" />
+              <label for="backdrop-key" style="font-size: 0.85rem;">Shortcut key (one letter or digit, not P, M or F)</label>
+              <input type="text" id="backdrop-key" maxlength="1" value="b" style="width: 60px;" />
+              <button type="button" class="btn-red" id="backdrop-save-btn" style="width: 100%; justify-content: center;">Save backdrop</button>
+              <button type="button" class="btn-dark" id="backdrop-remove-btn" style="width: 100%; justify-content: center;">Remove backdrop</button>
+            </div>
+            <div class="admin-setting-desc" style="margin-top: 10px;">After you unlock admin, press the shortcut key anywhere to show the backdrop full screen. Press it again, or Esc, to hide it. It is saved in <code>notflix_log.txt</code>.</div>
+          </div>
+
+          <div class="admin-section-card">
+            <div class="admin-section-title">Guessing Game (dialogues + answer backgrounds)</div>
+            <div class="admin-setting-desc" id="game-status" style="margin-bottom: 8px;">No game saved.</div>
+            <div class="admin-tool-stack">
+              <label for="game-lines" style="font-size: 0.85rem;">Dialogues, one per line (line 1 = round 1)</label>
+              <textarea id="game-lines" rows="6" style="width: 100%;"></textarea>
+              <label for="game-files" style="font-size: 0.85rem;">Answer backgrounds, any number (matched to rounds in file-name order: 1, 2, 3...). Choosing files replaces all saved answers.</label>
+              <input type="file" id="game-files" accept="image/*" multiple />
+              <label for="game-key" style="font-size: 0.85rem;">Shortcut key (one letter or digit, not P, M, F or A)</label>
+              <input type="text" id="game-key" maxlength="1" value="g" style="width: 60px;" />
+              <button type="button" class="btn-red" id="game-save-btn" style="width: 100%; justify-content: center;">Save game</button>
+              <label for="game-next" style="font-size: 0.85rem;">Next round to show</label>
+              <input type="number" id="game-next" min="1" value="1" style="width: 80px;" />
+              <button type="button" class="btn-dark" id="game-next-btn" style="width: 100%; justify-content: center;">Set next round</button>
+              <button type="button" class="btn-dark" id="game-remove-btn" style="width: 100%; justify-content: center;">Remove game</button>
+            </div>
+            <div class="admin-setting-desc" style="margin-top: 10px;">Press the shortcut key to show the next dialogue. Press Right arrow to show its answer, and Right arrow again (or the key, or Esc) to go back to the site. Left arrow returns from the answer to the dialogue. Esc on a dialogue closes it without using up the round.</div>
+          </div>
+
+          <div class="admin-section-card">
+            <div class="admin-section-title">Wi-Fi Popup Game (login popup + dialogue audio + payment popup)</div>
+            <div class="admin-setting-desc" id="wifi-status" style="margin-bottom: 8px;">No Wi-Fi game saved.</div>
+            <div class="admin-tool-stack">
+              <label for="wifi-net" style="font-size: 0.85rem;">Network name shown in the popup</label>
+              <input type="text" id="wifi-net" value="NotFlix_WiFi" />
+              <label for="wifi-key" style="font-size: 0.85rem;">Shortcut key (one letter or digit, not P, M, F, A, R, X)</label>
+              <input type="text" id="wifi-key" maxlength="1" value="w" style="width: 60px;" />
+              <div id="wifi-rows"></div>
+              <button type="button" class="btn-dark" id="wifi-add-btn" style="width: 100%; justify-content: center;">+ Add round</button>
+              <button type="button" class="btn-red" id="wifi-save-btn" style="width: 100%; justify-content: center;">Save Wi-Fi game</button>
+              <label for="wifi-next" style="font-size: 0.85rem;">Next round to show</label>
+              <input type="number" id="wifi-next" min="1" value="1" style="width: 80px;" />
+              <button type="button" class="btn-dark" id="wifi-next-btn" style="width: 100%; justify-content: center;">Set next round</button>
+              <button type="button" class="btn-dark" id="wifi-remove-btn" style="width: 100%; justify-content: center;">Remove Wi-Fi game</button>
+            </div>
+            <div class="admin-setting-desc" style="margin-top: 10px;"><b>Operator controls:</b> the shortcut key opens the "Wi-Fi disconnected" password page. Type the password and press Enter (or click Connect): a wrong password shakes the card, a correct one shows the payment-confirmed page. Hint: click the Hint button or press Tab to see the dialogue and hear its audio (R replays, Space pauses); Back, Left arrow or Esc returns to the password page. On the confirmed page, Right arrow or Enter goes back to the home page and on to the next round, Left arrow goes back to the password page. Esc on the password page closes the popup without using up the round.</div>
+          </div>
+
+          <div class="admin-section-card">
+            <div class="admin-section-title">Offline Bundle</div>
+            <div class="admin-tool-stack">
               <button type="button" class="btn-red" id="admin-export-offline-btn" style="width: 100%; justify-content: center;">Export Offline Single-File index.html</button>
-              <button type="button" class="btn-dark" id="admin-clear-cache-btn" style="width: 100%; justify-content: center;">Clear Local Cache &amp; Resync</button>
             </div>
             <div class="admin-setting-desc" style="margin-top: 10px;">
               <strong>Export Offline HTML</strong> embeds every custom poster, dance video, and custom genre directly into one standalone <code>index.html</code> file that works with zero internet.
@@ -2839,6 +2908,7 @@
 
   <div class="toast" id="toast"  role="status" aria-live="polite"></div>
 
+  <script id="notflix-posters">/*POSTERS_START*/window.NOTFLIX_POSTERS = {};/*POSTERS_END*/</script>
   <script id="notflix-baked-state">/*__NOTFLIX_BAKED_STATE__*/</script>
 
   <script>
@@ -3718,27 +3788,31 @@
     const IS_OFFLINE_BUNDLE = Boolean(BAKED_STATE && Array.isArray(BAKED_STATE.shows));
     let throbberEnabled = (IS_OFFLINE_BUNDLE && typeof BAKED_STATE.throbberEnabled === "boolean")
       ? BAKED_STATE.throbberEnabled
-      : (localStorage.getItem(STORAGE_THROBBER) !== "0");
+      : true;
     const STORAGE_THROBBER_SECS = "notflix_throbber_secs_v1";
     let throbberSeconds = (IS_OFFLINE_BUNDLE && BAKED_STATE.throbberSeconds)
       ? Math.max(1, Math.min(5, parseInt(BAKED_STATE.throbberSeconds, 10) || 2))
-      : Math.max(1, Math.min(5, parseInt(localStorage.getItem(STORAGE_THROBBER_SECS) || "2", 10) || 2));
+      : Math.max(1, Math.min(5, 2));
 
-    function loadJSON(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch {
-        return fallback;
-      }
-    }
+    /* Data now lives in notflix_log.txt next to index.html (see the data-folder section near the end) */
+    function loadJSON(key, fallback) { return fallback; }
+
+    const logState = { wifi: null, game: null, backdrop: null, catalog: null, categories: null, watchlist: null, prefs: {}, shows: [], deleted: [] };
+    let fsDir = null;
+    let baseline = new Map();
 
     function saveJSON(key, value) {
-      try {
-        localStorage.setItem(key, JSON.stringify(value));
-      } catch {
-        // Ignore quota errors in sandbox
-      }
+      if (key === STORAGE_CATALOG) logState.catalog = value;
+      else if (key === STORAGE_CATEGORIES) logState.categories = value;
+      else if (key === STORAGE_WATCHLIST) logState.watchlist = value;
+      if (!fsDir) return false;
+      queueLogWrite();
+      return true;
+    }
+
+    function logPref(key, value) {
+      logState.prefs[key] = value;
+      if (fsDir) queueLogWrite();
     }
 
     function cloneDefaults() {
@@ -3818,7 +3892,7 @@
     let catalog = IS_OFFLINE_BUNDLE
       ? JSON.parse(JSON.stringify(BAKED_STATE.shows))
       : loadJSON(STORAGE_CATALOG, null);
-    if (!Array.isArray(catalog) || catalog.length === 0) {
+    if (!Array.isArray(catalog)) {
       catalog = cloneDefaults();
     } else {
       const catRename = {
@@ -3830,6 +3904,8 @@
         if (catRename[s.category]) s.category = catRename[s.category];
       });
     }
+
+    if (!IS_OFFLINE_BUNDLE) catalog.forEach((x) => baseline.set(x.id, JSON.stringify(x)));
 
     let categories = (IS_OFFLINE_BUNDLE && Array.isArray(BAKED_STATE.categories) && BAKED_STATE.categories.length > 0)
       ? [...BAKED_STATE.categories]
@@ -3848,6 +3924,7 @@
       });
       if (changed) saveJSON(STORAGE_CATEGORIES, categories);
     }
+    applyPosters(catalog);
     syncCategoriesWithCatalog();
 
     function persistCategories() {
@@ -3913,26 +3990,12 @@
     let logoClicks = 0;
     let logoClickResetTimer = null;
 
-    const SUPABASE_URL = "https://ziifdhqlicxigwlshrgc.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_rVkUPqZyKLRHACPN47f37g_ERH-Zzse";
-    const SUPABASE_TABLE = "notflix_state";
-    const SUPABASE_BUCKET = "notflix-media1";
-    let sbSyncInFlight = false;
-
     function setAdminSyncStatus(msg, color = "#999999") {
       const el = document.getElementById("admin-sync-status");
       if (el) {
         el.textContent = msg;
         el.style.color = color;
       }
-    }
-
-    function sbHeaders(extra = {}) {
-      const base = { "apikey": SUPABASE_KEY };
-      if (!SUPABASE_KEY.startsWith("sb_")) {
-        base["Authorization"] = `Bearer ${SUPABASE_KEY}`;
-      }
-      return Object.assign(base, extra);
     }
 
     function normalizeShows(list) {
@@ -3971,7 +4034,21 @@
       });
     }
 
+    const isStoredRef = (r) => typeof r === "string" && /^(idb:\/\/|fs:)/.test(r);
+    const mediaDir = (create) => fsDir.getDirectoryHandle("media", { create });
+
     async function saveBlobOffline(key, blob) {
+      if (!fsDir) throw new Error("Connect the data folder first");
+      const ext = ((blob.name || "").match(/\.[A-Za-z0-9]{1,5}$/) || [""])[0];
+      const name = `${key}${ext}`.replace(/[^\w.-]/g, "_");
+      const fh = await (await mediaDir(true)).getFileHandle(name, { create: true });
+      const w = await fh.createWritable();
+      await w.write(blob);
+      await w.close();
+      return `fs:media/${name}`;
+    }
+
+    async function saveBlobIdbLegacy(key, blob) {
       const db = await openOfflineMediaDB();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(OFFLINE_IDB_STORE, "readwrite");
@@ -3992,8 +4069,16 @@
     }
 
     async function resolveOfflineRefToUrl(ref) {
-      if (!ref || typeof ref !== "string" || !ref.startsWith("idb://")) return ref;
+      if (!isStoredRef(ref)) return ref;
       if (offlineBlobUrlCache.has(ref)) return offlineBlobUrlCache.get(ref);
+      if (ref.startsWith("fs:")) {
+        try {
+          const file = await (await (await mediaDir(false)).getFileHandle(ref.slice(9))).getFile();
+          const url = URL.createObjectURL(file);
+          offlineBlobUrlCache.set(ref, url);
+          return url;
+        } catch (e) { return ""; }
+      }
       try {
         const blob = await getBlobOffline(ref.slice(6));
         if (!blob) return "";
@@ -4008,7 +4093,7 @@
     async function hydrateOfflineCatalogMedia() {
       let changed = false;
       for (const show of catalog) {
-        if (show.image && show.image.startsWith("idb://")) {
+        if (isStoredRef(show.image)) {
           const resolved = await resolveOfflineRefToUrl(show.image);
           if (resolved) {
             show._idbImage = show.image;
@@ -4016,7 +4101,7 @@
             changed = true;
           }
         }
-        if (show.video && show.video.startsWith("idb://")) {
+        if (isStoredRef(show.video)) {
           const resolved = await resolveOfflineRefToUrl(show.video);
           if (resolved) {
             show._idbVideo = show.video;
@@ -4024,7 +4109,7 @@
             changed = true;
           }
         }
-        if (show.music && show.music.startsWith("idb://")) {
+        if (isStoredRef(show.music)) {
           const resolved = await resolveOfflineRefToUrl(show.music);
           if (resolved) {
             show._idbMusic = show.music;
@@ -4051,6 +4136,8 @@
 
     async function inlineMediaUrlForExport(url, idbFallback) {
       if (!url && !idbFallback) return "";
+      if (idbFallback && idbFallback.startsWith("fs:")) url = await resolveOfflineRefToUrl(idbFallback);
+      else if (url && url.startsWith("fs:")) url = await resolveOfflineRefToUrl(url);
       if (url && url.startsWith("data:")) return url;
       try {
         if (idbFallback && idbFallback.startsWith("idb://")) {
@@ -4061,7 +4148,7 @@
           const blob = await getBlobOffline(url.slice(6));
           if (blob) return await blobToDataUrl(blob);
         }
-        if (url && (url.startsWith("blob:") || url.startsWith("http://") || url.startsWith("https://"))) {
+        if (url && url.startsWith("blob:")) {
           const res = await fetch(url);
           if (res.ok) {
             const blob = await res.blob();
@@ -4098,6 +4185,11 @@
           }
           if (copy.music || s._idbMusic) {
             copy.music = await inlineMediaUrlForExport(copy.music, s._idbMusic);
+          }
+          if (copy.slides) {
+            const list = [];
+            for (const x of copy.slides) list.push({ ...x, src: await inlineMediaUrlForExport(x.src) });
+            copy.slides = list;
           }
           packedShows.push(copy);
         }
@@ -4159,273 +4251,55 @@
       }
     }
 
-    async function deleteMediaFromSupabase(publicUrl) {
-      if (!publicUrl || typeof publicUrl !== "string") return;
-      const prefix = `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/`;
-      if (!publicUrl.startsWith(prefix)) return;
-      const objectPath = publicUrl.slice(prefix.length);
-      if (!objectPath) return;
-      try {
-        await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${objectPath}`, {
-          method: "DELETE",
-          headers: sbHeaders()
-        });
-      } catch (e) {}
-    }
-
-    function sanitizeCatalogForCloud(list) {
-      return list.map((s) => {
-        const copy = { ...s };
-        delete copy._idbImage;
-        delete copy._idbVideo;
-        delete copy._idbMusic;
-        if (copy.image && (copy.image.startsWith("blob:") || copy.image.startsWith("idb://"))) copy.image = "";
-        if (copy.video && (copy.video.startsWith("blob:") || copy.video.startsWith("idb://"))) copy.video = "";
-        if (copy.music && (copy.music.startsWith("blob:") || copy.music.startsWith("idb://"))) copy.music = "";
-        return copy;
+    /* Posters embedded in this file (see embed_posters.py) replace remote poster links, so nothing needs the internet */
+    function applyPosters(list) {
+      const P = window.NOTFLIX_POSTERS || {};
+      list.forEach((x) => {
+        if (P[x.id] && (!x.image || /^https?:/i.test(x.image))) { x._origImage = x.image === undefined ? false : x.image; x.image = P[x.id]; }
       });
-    }
-
-    async function uploadMediaToSupabase(file, folder) {
-      try {
-        const ext = (file.name.split(".").pop() || (folder === "videos" ? "mp4" : folder === "music" ? "mp3" : "jpg")).replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-        const safePath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${safePath}`, {
-          method: "POST",
-          headers: sbHeaders({
-            "Content-Type": file.type || "application/octet-stream",
-            "Cache-Control": "3600",
-            "x-upsert": "true"
-          }),
-          body: file
-        });
-        if (!res.ok) {
-          const errTxt = await res.text().catch(() => "");
-          let msg = `HTTP ${res.status}`;
-          try {
-            const j = JSON.parse(errTxt);
-            if (j.message || j.error) msg += `: ${j.message || j.error}`;
-          } catch (e) {
-            if (errTxt) msg += `: ${errTxt.slice(0, 80)}`;
-          }
-          setAdminSyncStatus(`Storage upload failed (${msg})`, "#ff9f43");
-          showToast(`Supabase Storage error (${msg}) — saved offline instead`);
-          return null;
-        }
-        const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${safePath}`;
-        // Verify public read works (catches private bucket / missing SELECT policy immediately)
-        try {
-          const chk = await fetch(publicUrl, { method: "HEAD" });
-          if (!chk.ok) {
-            setAdminSyncStatus(`Bucket "${SUPABASE_BUCKET}" is not public (HTTP ${chk.status})`, "#ff9f43");
-            showToast(`Uploaded, but bucket "${SUPABASE_BUCKET}" is private (HTTP ${chk.status})! Turn Public bucket ON.`);
-          }
-        } catch (e) {}
-        return publicUrl;
-      } catch (e) {
-        setAdminSyncStatus(`Storage offline (${e.message}) — saved locally`, "#ff9f43");
-        return null;
-      }
-    }
-
-    async function diagnoseSupabaseBackend() {
-      const box = document.getElementById("admin-diag-output");
-      if (!box) return;
-      box.style.display = "block";
-      box.textContent = "Running Supabase backend checks...";
-      const lines = [];
-
-      // 1. Check Table Read
-      try {
-        const r1 = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?id=eq.main&select=id,updated_at`, {
-          method: "GET",
-          headers: sbHeaders({ "Accept": "application/json" })
-        });
-        if (r1.ok) {
-          const d = await r1.json();
-          lines.push(`1. Table (${SUPABASE_TABLE}) READ: OK (${Array.isArray(d) ? d.length : 0} row)`);
-        } else {
-          const t = await r1.text().catch(() => "");
-          lines.push(`1. Table (${SUPABASE_TABLE}) READ: FAIL HTTP ${r1.status} ${t.slice(0, 90)}`);
-        }
-      } catch (e) {
-        lines.push(`1. Table (${SUPABASE_TABLE}) READ: NETWORK ERROR (${e.message})`);
-      }
-
-      // 2. Check Storage Upload + Public Read + Delete
-      const testPath = `posters/diag-${Date.now()}.png`;
-      const pngBytes = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="), c => c.charCodeAt(0));
-      const testBlob = new Blob([pngBytes], { type: "image/png" });
-      let uploadedOk = false;
-      try {
-        const uRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${testPath}`, {
-          method: "POST",
-          headers: sbHeaders({ "Content-Type": "image/png", "x-upsert": "true" }),
-          body: testBlob
-        });
-        if (uRes.ok) {
-          uploadedOk = true;
-          lines.push(`2. Storage (${SUPABASE_BUCKET}) UPLOAD: OK`);
-        } else {
-          const t = await uRes.text().catch(() => "");
-          lines.push(`2. Storage (${SUPABASE_BUCKET}) UPLOAD: FAIL HTTP ${uRes.status} ${t.slice(0, 100)}`);
-        }
-      } catch (e) {
-        lines.push(`2. Storage (${SUPABASE_BUCKET}) UPLOAD: NETWORK ERROR (${e.message})`);
-      }
-
-      if (uploadedOk) {
-        const pubUrl = `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${testPath}`;
-        try {
-          const pRes = await fetch(pubUrl, { method: "GET" });
-          if (pRes.ok) {
-            lines.push(`3. Storage (${SUPABASE_BUCKET}) PUBLIC IMAGE READ: OK`);
-          } else {
-            const t = await pRes.text().catch(() => "");
-            lines.push(`3. Storage (${SUPABASE_BUCKET}) PUBLIC IMAGE READ: FAIL HTTP ${pRes.status} (Turn "Public bucket" ON & add SELECT policy!) ${t.slice(0, 80)}`);
-          }
-        } catch (e) {
-          lines.push(`3. Storage (${SUPABASE_BUCKET}) PUBLIC IMAGE READ: ERROR (${e.message})`);
-        }
-
-        try {
-          const dRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${testPath}`, {
-            method: "DELETE",
-            headers: sbHeaders()
-          });
-          lines.push(`4. Storage (${SUPABASE_BUCKET}) DELETE: ${dRes.ok ? "OK" : "FAIL HTTP " + dRes.status}`);
-        } catch (e) {
-          lines.push(`4. Storage (${SUPABASE_BUCKET}) DELETE: ERROR (${e.message})`);
-        }
-      }
-
-      // 3. Check current catalog image health
-      const badUrls = catalog.filter((s) => s.image && (s.image.startsWith("blob:") || s.image.includes("/notflix-media/"))).length;
-      if (badUrls > 0) {
-        lines.push(`5. Catalog check: ${badUrls} show(s) have stale blob: or old /notflix-media/ URLs.`);
-      } else {
-        lines.push(`5. Catalog check: All ${catalog.length} show image references look clean.`);
-      }
-
-      box.textContent = lines.join("\n");
-    }
-
-    async function pushToSupabase(silent = true) {
-      if (sbSyncInFlight) return false;
-      sbSyncInFlight = true;
-      setAdminSyncStatus("Syncing changes to Supabase...", "#cccccc");
-      try {
-        const payload = {
-          id: "main",
-          shows: sanitizeCatalogForCloud(catalog),
-          watchlist: Array.from(watchlist),
-          updated_at: new Date().toISOString()
-        };
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?on_conflict=id`, {
-          method: "POST",
-          headers: sbHeaders({
-            "Content-Type": "application/json",
-            "Prefer": "resolution=merge-duplicates,return=minimal"
-          }),
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) { const txt = await res.text().catch(() => ""); throw new Error(`HTTP ${res.status}${txt ? ": " + txt.slice(0, 80) : ""}`); }
-        const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        setAdminSyncStatus(`Supabase Cloud Connected • Synced at ${nowStr}`, "#46d369");
-        if (!silent) showToast("Synced to Supabase Cloud");
-        return true;
-      } catch (err) {
-        setAdminSyncStatus(`Supabase sync paused (${err.message}) — saved locally`, "#ff9f43");
-        if (!silent) showToast("Saved locally (check Supabase table/policies)");
-        return false;
-      } finally {
-        sbSyncInFlight = false;
-      }
-    }
-
-    async function pullFromSupabase(silent = true) {
-      if (sbSyncInFlight) return false;
-      sbSyncInFlight = true;
-      setAdminSyncStatus("Checking Supabase cloud...", "#cccccc");
-      try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?id=eq.main&select=shows,watchlist,updated_at`, {
-          method: "GET",
-          headers: sbHeaders({ "Accept": "application/json" })
-        });
-        if (!res.ok) { const txt = await res.text().catch(() => ""); throw new Error(`HTTP ${res.status}${txt ? ": " + txt.slice(0, 80) : ""}`); }
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0 && Array.isArray(rows[0].shows) && rows[0].shows.length > 0) {
-          catalog = normalizeShows(rows[0].shows).map((s) => {
-            if (s.image && s.image.startsWith("blob:")) s.image = "";
-            if (s.video && s.video.startsWith("blob:")) s.video = "";
-            if (s.music && s.music.startsWith("blob:")) s.music = "";
-            return s;
-          });
-          syncCategoriesWithCatalog();
-          saveJSON(STORAGE_CATALOG, catalog);
-          if (Array.isArray(rows[0].watchlist)) {
-            watchlist = new Set(rows[0].watchlist);
-            saveJSON(STORAGE_WATCHLIST, Array.from(watchlist));
-            updateWatchlistCount();
-          }
-          renderCatalog();
-          renderNotifications();
-          renderAdminList();
-          const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-          setAdminSyncStatus(`Supabase Cloud Connected • Synced at ${nowStr}`, "#46d369");
-          if (!silent) showToast(`Synced ${catalog.length} shows from Supabase`);
-          return true;
-        }
-        sbSyncInFlight = false;
-        await pushToSupabase(true);
-        return true;
-      } catch (err) {
-        setAdminSyncStatus(`Supabase offline (${err.message}) — using local storage`, "#ff9f43");
-        if (!silent) showToast("Could not reach Supabase — using local catalog");
-        return false;
-      } finally {
-        sbSyncInFlight = false;
-      }
     }
 
     function persistCatalog() {
-      const serializable = catalog.map((s) => {
-        const copy = { ...s };
-        if (copy._idbImage) copy.image = copy._idbImage;
-        if (copy._idbVideo) copy.video = copy._idbVideo;
-        if (copy._idbMusic) copy.music = copy._idbMusic;
-        delete copy._idbImage;
-        delete copy._idbVideo;
-        delete copy._idbMusic;
-        return copy;
-      });
-      saveJSON(STORAGE_CATALOG, serializable);
-      if (!IS_OFFLINE_BUNDLE) {
-        pushToSupabase(true);
-      }
+      const ok = saveJSON(STORAGE_CATALOG, catalog.map((s) => {
+        const c = { ...s };
+        if (c._idbImage) c.image = c._idbImage;
+        if (c._origImage !== undefined && c.image === (window.NOTFLIX_POSTERS || {})[c.id]) { if (c._origImage === false) delete c.image; else c.image = c._origImage; }
+        delete c._origImage;
+        if (c._idbVideo) c.video = c._idbVideo;
+        if (c._idbMusic) c.music = c._idbMusic;
+        delete c._idbImage; delete c._idbVideo; delete c._idbMusic;
+        return c;
+      }));
+      setAdminSyncStatus(ok ? "Saved on this computer" : "Not saved: connect the data folder", ok ? "#46d369" : "#ff9f43");
+      if (!ok) showToast("Not saved: connect the data folder (Admin > Settings)");
+      return ok;
     }
 
-    function getFallbackShowImage(show, isPortrait = false) {
-      if (show.heroImage) return show.heroImage;
-      if (CARD_IMAGES[show.id]) return CARD_IMAGES[show.id];
-      return buildKeyArtSvg(show, isPortrait);
+    async function storeMedia(file, prefix) {
+      const ref = await saveBlobOffline(`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, file);
+      return { ref, url: await resolveOfflineRefToUrl(ref) };
+    }
+
+    /* Removes a stored file only when no show still uses it */
+    async function deleteMedia(ref) {
+      if (!isStoredRef(ref)) return;
+      if (logState.backdrop && logState.backdrop.src === ref) return;
+      if (logState.game && logState.game.rounds.some((r) => r.answer === ref)) return;
+      if (logState.wifi && logState.wifi.rounds.some((r) => r.audio === ref || r.pic === ref)) return;
+      if (catalog.some((s) => (s.slides || []).some((x) => x.src === ref))) return;
+      if (catalog.some((s) => [s._idbImage, s._idbVideo, s._idbMusic, s.image, s.video, s.music].includes(ref))) return;
+      try {
+        if (ref.startsWith("fs:")) { await (await mediaDir(false)).removeEntry(ref.slice(9)); return; }
+        const db = await openOfflineMediaDB();
+        db.transaction(OFFLINE_IDB_STORE, "readwrite").objectStore(OFFLINE_IDB_STORE).delete(ref.slice(6));
+      } catch (e) {}
     }
 
     function getShowImage(show, isPortrait = false) {
-      if (show.image && !show.image.startsWith("idb://") && !show.image.startsWith("blob:")) {
-        return show.image;
-      }
-      if (show.image && show.image.startsWith("blob:") && show._idbImage) {
-        return show.image;
-      }
-      return getFallbackShowImage(show, isPortrait);
-    }
-
-    function applyImageFallback(imgEl, show, isPortrait = false) {
-      imgEl.onerror = () => {
-        imgEl.onerror = null;
-        imgEl.src = getFallbackShowImage(show, isPortrait);
-      };
+      if (show.image) return show.image;
+      if (show.heroImage) return show.heroImage;
+      if (CARD_IMAGES[show.id]) return CARD_IMAGES[show.id];
+      return buildKeyArtSvg(show, isPortrait);
     }
 
     function getFeaturedShows() {
@@ -4456,7 +4330,6 @@
       }
       saveJSON(STORAGE_WATCHLIST, Array.from(watchlist));
       updateWatchlistCount();
-      pushToSupabase(true);
       renderHero();
       renderCatalog();
       if (currentDetailShow && currentDetailShow.id === showId) {
@@ -4506,16 +4379,7 @@
 
       const preloader = new Image();
       preloader.onload = applySwap;
-      preloader.onerror = () => {
-        const currentShow = getFeaturedShows()[heroIndex];
-        const fallbackUrl = currentShow ? getFallbackShowImage(currentShow) : "";
-        if (fallbackUrl && fallbackUrl !== url) {
-          heroCurrentBgUrl = "";
-          setHeroBackdrop(fallbackUrl);
-        } else {
-          applySwap();
-        }
-      };
+      preloader.onerror = applySwap;
       preloader.src = url;
       if (preloader.complete && preloader.naturalWidth > 0) {
         applySwap();
@@ -4597,7 +4461,6 @@
       thumbWrap.className = "card-thumb-wrap";
 
       const img = document.createElement("img");
-      applyImageFallback(img, show);
       img.src = getShowImage(show);
       img.alt = show.title;
       img.loading = "lazy";
@@ -4979,7 +4842,6 @@
       } else {
         const imgEl = document.createElement("img");
         imgEl.className = "modal-img";
-        applyImageFallback(imgEl, show);
         imgEl.src = getShowImage(show);
         imgEl.alt = show.title;
         const fade = document.createElement("div");
@@ -5167,8 +5029,27 @@
       if (tabName === "control") renderControlSheet();
     }
 
+    function adminAuth() {
+      const saved = logState.prefs.pin;
+      const typed = prompt(saved ? "Admin passcode:" : "Set a new admin passcode:");
+      if (!typed || (saved && typed !== saved)) return false;
+      if (!saved) logPref("pin", typed);
+      return true;
+    }
+
     function openAdminPanel(tab = "manage") {
+      const modal = document.getElementById("admin-modal");
+      if (!fsDir) {
+        /* Not connected yet: the console opens with only the Data Folder card */
+        modal.classList.add("no-folder");
+        setAdminTab("settings");
+        modal.classList.add("open");
+        return;
+      }
+      if (!adminUnlocked && !adminAuth()) { showToast("Admin stays locked"); return; }
+      modal.classList.remove("no-folder");
       adminUnlocked = true;
+      refreshBackdropUi();
       populateAdminCategories();
       renderAdminList();
       renderAdminGenres();
@@ -5210,6 +5091,10 @@
     }
 
     function openAdminEditorForShow(show) {
+      setTimeout(() => {
+        document.getElementById("show-advance").value = show.advance || "loop";
+        document.getElementById("show-end").value = show.atEnd || "home";
+      });
       populateAdminCategories();
       document.getElementById("edit-show-id").value = show.id;
       document.getElementById("show-title").value = show.title || "";
@@ -5508,12 +5393,9 @@
     function deleteShowById(showId) {
       const target = catalog.find((s) => s.id === showId);
       if (!target) return;
-      if (target.image) deleteMediaFromSupabase(target.image);
-      if (target.video) deleteMediaFromSupabase(target.video);
-      if (target.music) deleteMediaFromSupabase(target.music);
       catalog = catalog.filter((s) => s.id !== showId);
       watchlist.delete(showId);
-      persistCatalog();
+      if (persistCatalog()) [target._idbImage, target._idbVideo, target._idbMusic, ...(target.slides || []).map((x) => x.src)].forEach(deleteMedia);
       saveJSON(STORAGE_WATCHLIST, Array.from(watchlist));
       updateWatchlistCount();
       renderCatalog();
@@ -5547,7 +5429,6 @@
 
         const img = document.createElement("img");
         img.className = "admin-thumb";
-        applyImageFallback(img, show);
         img.src = getShowImage(show);
         img.alt = show.title;
 
@@ -5601,7 +5482,6 @@
       if (logoClicks >= 5) {
         logoClicks = 0;
         openAdminPanel("manage");
-        showToast("Admin Console unlocked");
         return;
       }
 
@@ -5725,7 +5605,7 @@
       throbberBtn.textContent = `Loading Throbber: ${throbberEnabled ? "ON" : "OFF"}`;
       throbberBtn.addEventListener("click", () => {
         throbberEnabled = !throbberEnabled;
-        localStorage.setItem(STORAGE_THROBBER, throbberEnabled ? "1" : "0");
+        logPref("throbberEnabled", throbberEnabled);
         const admChk = document.getElementById("admin-throbber-toggle");
         if (admChk) admChk.checked = throbberEnabled;
         renderProfileMenu();
@@ -5739,7 +5619,7 @@
       throbberSecBtn.textContent = `Throbber Duration: ${throbberSeconds}s`;
       throbberSecBtn.addEventListener("click", () => {
         throbberSeconds = (throbberSeconds % 5) + 1;
-        localStorage.setItem(STORAGE_THROBBER_SECS, String(throbberSeconds));
+        logPref("throbberSeconds", throbberSeconds);
         const admSel = document.getElementById("admin-throbber-secs");
         if (admSel) admSel.value = String(throbberSeconds);
         renderProfileMenu();
@@ -5849,7 +5729,7 @@
       adminThrobberToggle.checked = throbberEnabled;
       adminThrobberToggle.addEventListener("change", (e) => {
         throbberEnabled = e.target.checked;
-        localStorage.setItem(STORAGE_THROBBER, throbberEnabled ? "1" : "0");
+        logPref("throbberEnabled", throbberEnabled);
         renderProfileMenu();
         showToast(`Loading Throbber ${throbberEnabled ? "enabled" : "disabled"}`);
       });
@@ -5860,7 +5740,7 @@
       adminThrobberSecs.value = String(throbberSeconds);
       adminThrobberSecs.addEventListener("change", (e) => {
         throbberSeconds = Math.max(1, Math.min(5, parseInt(e.target.value, 10) || 2));
-        localStorage.setItem(STORAGE_THROBBER_SECS, String(throbberSeconds));
+        logPref("throbberSeconds", throbberSeconds);
         renderProfileMenu();
         showToast(`Throbber duration set to ${throbberSeconds}s`);
       });
@@ -5906,62 +5786,36 @@
       saveBtn.disabled = true;
       saveBtn.textContent = hasAnyUpload ? "Uploading..." : "Saving...";
 
-      let imageSrc = existing ? existing.image || "" : "";
-      if (imgUrlInput) imageSrc = imgUrlInput;
-      let idbImgKey = existing ? existing._idbImage || "" : "";
-      if (imgFile) {
-        const uploadedImg = IS_OFFLINE_BUNDLE ? null : await uploadMediaToSupabase(imgFile, "posters");
-        if (uploadedImg) {
-          imageSrc = uploadedImg;
-          idbImgKey = "";
-        } else {
-          const key = `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          try {
-            idbImgKey = await saveBlobOffline(key, imgFile);
-            imageSrc = await resolveOfflineRefToUrl(idbImgKey);
-          } catch (e) {
-            imageSrc = await fileToDataUrl(imgFile);
-          }
+      const pick = async (kind, Key, urlInput, file) => {
+        const old = existing ? existing[kind] || "" : "";
+        const oldRef = existing ? existing[Key] || "" : "";
+        if (file) { const m = await storeMedia(file, kind); return [m.url, m.ref]; }
+        if (urlInput && urlInput !== old) return [urlInput, ""];
+        return [old, oldRef];
+      };
+      const advance = document.getElementById("show-advance").value;
+      const atEnd = document.getElementById("show-end").value;
+      const picked = [...document.getElementById("show-slides").files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      const clearSlides = document.getElementById("show-slides-clear").checked;
+      const oldSlides = (existing && existing.slides) || [];
+      let slides = clearSlides ? [] : oldSlides;
+      let imageSrc, idbImgKey, videoSrc, idbVidKey, musicSrc, idbMusicKey;
+      try {
+        [imageSrc, idbImgKey] = await pick("image", "_idbImage", imgUrlInput, imgFile);
+        [videoSrc, idbVidKey] = await pick("video", "_idbVideo", vidUrlInput, vidFile);
+        [musicSrc, idbMusicKey] = await pick("music", "_idbMusic", musicUrlInput, musicFile);
+        if (picked.length) {
+          const added = [];
+          for (const f of picked) added.push({ src: (await storeMedia(f, "slide")).ref, type: f.type.startsWith("image/") ? "image" : "video" });
+          slides = added;
         }
+      } catch (e) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = prevBtnText;
+        showToast(e && e.message === "Connect the data folder first" ? "Connect the data folder first (Admin > Settings). Nothing saved." : "Could not store the file. Nothing saved.");
+        return;
       }
-
-      let videoSrc = existing ? existing.video || "" : "";
-      if (vidUrlInput) videoSrc = vidUrlInput;
-      let idbVidKey = existing ? existing._idbVideo || "" : "";
-      if (vidFile) {
-        const uploadedVid = IS_OFFLINE_BUNDLE ? null : await uploadMediaToSupabase(vidFile, "videos");
-        if (uploadedVid) {
-          videoSrc = uploadedVid;
-          idbVidKey = "";
-        } else {
-          const key = `vid-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          try {
-            idbVidKey = await saveBlobOffline(key, vidFile);
-            videoSrc = await resolveOfflineRefToUrl(idbVidKey);
-          } catch (e) {
-            videoSrc = URL.createObjectURL(vidFile);
-          }
-        }
-      }
-
-      let musicSrc = existing ? existing.music || "" : "";
-      if (musicUrlInput) musicSrc = musicUrlInput;
-      let idbMusicKey = existing ? existing._idbMusic || "" : "";
-      if (musicFile) {
-        const uploadedMusic = IS_OFFLINE_BUNDLE ? null : await uploadMediaToSupabase(musicFile, "music");
-        if (uploadedMusic) {
-          musicSrc = uploadedMusic;
-          idbMusicKey = "";
-        } else {
-          const key = `mus-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          try {
-            idbMusicKey = await saveBlobOffline(key, musicFile);
-            musicSrc = await resolveOfflineRefToUrl(idbMusicKey);
-          } catch (e) {
-            musicSrc = URL.createObjectURL(musicFile);
-          }
-        }
-      }
+      const replaced = existing ? [existing._idbImage, existing._idbVideo, existing._idbMusic] : [];
 
       saveBtn.disabled = false;
       saveBtn.textContent = prevBtnText;
@@ -5985,21 +5839,15 @@
         existing.musicName = musicName;
         existing.musicMode = musicMode;
         existing.cueNotes = cueNotes;
-        if (imageSrc && imageSrc !== existing.image) {
-          if (existing.image) deleteMediaFromSupabase(existing.image);
-          existing.image = imageSrc;
-        }
-        if (idbImgKey) existing._idbImage = idbImgKey;
-        if (videoSrc && videoSrc !== existing.video) {
-          if (existing.video) deleteMediaFromSupabase(existing.video);
-          existing.video = videoSrc;
-        }
-        if (idbVidKey) existing._idbVideo = idbVidKey;
-        if (musicSrc && musicSrc !== existing.music) {
-          if (existing.music) deleteMediaFromSupabase(existing.music);
-          existing.music = musicSrc;
-        }
-        if (idbMusicKey) existing._idbMusic = idbMusicKey;
+        existing.slides = slides;
+        existing.advance = advance;
+        existing.atEnd = atEnd;
+        existing.image = imageSrc;
+        existing._idbImage = idbImgKey || undefined;
+        existing.video = videoSrc;
+        existing._idbVideo = idbVidKey || undefined;
+        existing.music = musicSrc;
+        existing._idbMusic = idbMusicKey || undefined;
         showToast(`Updated "${title}"`);
       } else {
         const newShow = {
@@ -6022,6 +5870,9 @@
           musicName,
           musicMode,
           cueNotes,
+          slides,
+          advance,
+          atEnd,
           fontStyle: "condensed",
           tone: ["#181414", "#4d1418", "#e50914"],
           image: imageSrc,
@@ -6035,12 +5886,29 @@
         showToast(`Added "${title}" to ${category}`);
       }
 
-      persistCatalog();
+      if (persistCatalog()) replaced.concat(oldSlides.map((x) => x.src)).forEach(deleteMedia);
       renderCatalog();
       renderAdminList();
       renderAdminGenres();
       setAdminTab("manage");
     });
+
+    window.addEventListener("keydown", (e) => {
+      const player = document.getElementById("fullscreen-player").classList.contains("open");
+      const intro = document.getElementById("notflix-intro").classList.contains("active");
+      const action = e.key === "Enter" || e.key === " ";
+      if (!(player || intro) || !(action || (player && (e.key === "ArrowRight" || e.key === "ArrowLeft")))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (document.activeElement) document.activeElement.blur();
+      if (e.repeat) return;
+      if (intro) { if (introWaitingForContinue) continueFromThrobber(); return; }
+      if (!action) { stepItem(e.key === "ArrowRight" ? 1 : -1); return; }
+      const aud = document.getElementById("fullscreen-audio");
+      const vid = document.querySelector("#fullscreen-player video");
+      for (const m of [vid, aud && aud.src ? aud : null]) if (m) m.paused ? m.play().catch(() => {}) : m.pause();
+    }, true);
+    window.addEventListener("keyup", (e) => { if (e.key === " " && document.querySelector("#fullscreen-player.open, #notflix-intro.active")) e.preventDefault(); }, true);
 
     document.addEventListener("keydown", (e) => {
       if (introWaitingForContinue) {
@@ -6065,7 +5933,6 @@
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "a") {
         e.preventDefault();
         openAdminPanel("manage");
-        showToast("Admin Console unlocked");
       } else if (e.key.toLowerCase() === "p" && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const tag = (document.activeElement && document.activeElement.tagName) || "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -6205,6 +6072,8 @@
     }
 
     function closeFullscreenPlayer() {
+      playToken++;
+      clearTimeout(photoTimer);
       stopSimPlayer();
       stopTestControlAudio();
       const fs = document.getElementById("fullscreen-player");
@@ -6220,6 +6089,50 @@
       exitAppFullscreen();
     }
 
+    let playIndex = 0, playToken = 0, photoTimer = null;
+
+    function playlist(show) {
+      const main = show.video ? [{ src: show.video, type: "video" }] : [];
+      return main.concat(show.slides || []);
+    }
+
+    async function showItem() {
+      const show = currentPlayingShow, fs = document.getElementById("fullscreen-player");
+      const item = playlist(show)[playIndex], token = ++playToken;
+      clearTimeout(photoTimer);
+      const url = await resolveOfflineRefToUrl(item.src);
+      if (token !== playToken || !fs.classList.contains("open")) return;
+      const auto = show.advance === "auto";
+      const wrap = document.createElement("div");
+      wrap.className = "fs-video-wrap";
+      const el = document.createElement(item.type === "image" ? "img" : "video");
+      el.className = "fs-video";
+      el.style.objectFit = "contain";
+      el.src = url;
+      if (item.type === "video") {
+        el.autoplay = true;
+        el.playsInline = true;
+        el.loop = !auto;
+        el.onended = () => stepItem(1);
+      } else if (auto) {
+        photoTimer = setTimeout(() => stepItem(1), 6000);
+      }
+      wrap.appendChild(el);
+      fs.innerHTML = "";
+      fs.appendChild(wrap);
+    }
+
+    function stepItem(dir) {
+      const show = currentPlayingShow, next = playIndex + dir;
+      if (next >= playlist(show).length) {
+        if (show.atEnd !== "stay") { closeFullscreenPlayer(); closeDetailModal(); }
+        return;
+      }
+      if (next < 0) return;
+      playIndex = next;
+      showItem();
+    }
+
     function openFullscreenPlayer(show) {
       currentPlayingShow = show;
       const fs = document.getElementById("fullscreen-player");
@@ -6230,22 +6143,8 @@
       document.body.style.overflow = "hidden";
       requestAppFullscreen();
 
-      if (show.video) {
-        const wrap = document.createElement("div");
-        wrap.className = "fs-video-wrap";
-
-        const videoEl = document.createElement("video");
-        videoEl.className = "fs-video";
-        videoEl.src = show.video;
-        videoEl.controls = false;
-        videoEl.autoplay = true;
-        videoEl.playsInline = true;
-
-        wrap.appendChild(videoEl);
-        fs.appendChild(wrap);
-      } else {
-        renderSimPlayer(fs, show);
-      }
+      playIndex = 0;
+      if (playlist(show).length) showItem(); else renderSimPlayer(fs, show);
 
       const fsAud = document.getElementById("fullscreen-audio");
       if (fsAud) {
@@ -6456,27 +6355,6 @@
     });
     document.getElementById("intro-throbber").addEventListener("click", continueFromThrobber);
 
-    document.getElementById("admin-sync-btn").addEventListener("click", () => {
-      pullFromSupabase(false);
-    });
-
-    document.getElementById("admin-diagnose-btn").addEventListener("click", diagnoseSupabaseBackend);
-
-    document.getElementById("admin-clear-cache-btn").addEventListener("click", async () => {
-      try {
-        localStorage.removeItem(STORAGE_CATALOG);
-        localStorage.removeItem(STORAGE_WATCHLIST);
-        localStorage.removeItem(STORAGE_THROBBER);
-        localStorage.removeItem(STORAGE_THROBBER_SECS);
-        if ("caches" in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map((k) => caches.delete(k)));
-        }
-      } catch (e) {}
-      await pullFromSupabase(false);
-      showToast("Local cache cleared & synced from Supabase");
-    });
-
     document.getElementById("admin-export-offline-btn").addEventListener("click", exportSelfContainedOfflineHtml);
     document.getElementById("control-filter-mode").addEventListener("change", renderControlSheet);
     document.getElementById("control-stop-audio-btn").addEventListener("click", () => {
@@ -6484,6 +6362,602 @@
       renderControlSheet();
     });
     document.getElementById("control-print-btn").addEventListener("click", () => window.print());
+
+    /* ---------- Backdrop: admin-only shortcut that shows an uploaded image/video full screen ---------- */
+    let backdropBusy = false;
+
+    function refreshBackdropUi() {
+      const b = logState.backdrop, st = document.getElementById("backdrop-status"), k = document.getElementById("backdrop-key");
+      if (st) st.textContent = b ? `Saved: ${pathOut(b.src)} (${b.type}). Shortcut key: ${b.key.toUpperCase()}` : "No backdrop uploaded.";
+      if (k && b) k.value = b.key;
+      refreshGameUi();
+      refreshWifiUi();
+    }
+
+    async function toggleBackdrop() {
+      const old = document.getElementById("backdrop-overlay");
+      if (old) { old.remove(); return; }
+      if (backdropBusy) return;
+      const b = logState.backdrop;
+      if (!b) { showToast("No backdrop uploaded yet (admin panel, Backdrop)"); return; }
+      backdropBusy = true;
+      const url = await resolveOfflineRefToUrl(b.src);
+      backdropBusy = false;
+      if (!url) { showToast("Backdrop file not found in the media folder"); return; }
+      const ov = document.createElement("div");
+      ov.id = "backdrop-overlay";
+      ov.style.cssText = "position:fixed;inset:0;z-index:99998;background:#000;display:flex;align-items:center;justify-content:center;";
+      const el = document.createElement(b.type === "video" ? "video" : "img");
+      el.src = url;
+      el.style.cssText = "width:100%;height:100%;object-fit:contain;";
+      if (b.type === "video") { el.autoplay = true; el.loop = true; el.playsInline = true; }
+      ov.appendChild(el);
+      document.body.appendChild(ov);
+    }
+
+    async function saveBackdrop() {
+      const input = document.getElementById("backdrop-file"), f = input.files[0];
+      const key = (document.getElementById("backdrop-key").value || "b").toLowerCase().slice(0, 1);
+      if (!fsDir) { showToast("Connect the data folder first"); return; }
+      if ("pmf".includes(key) || !/^[a-z0-9]$/.test(key)) { showToast("Pick a different shortcut key (not P, M, F)"); return; }
+      const old = logState.backdrop;
+      let src = old && old.src, type = old && old.type;
+      if (f) {
+        try {
+          src = (await storeMedia(f, "backdrop")).ref;
+          type = f.type.startsWith("video/") ? "video" : "image";
+        } catch (e) { showToast("Could not store the file. Nothing saved."); return; }
+      }
+      if (!src) { showToast("Choose an image or video first"); return; }
+      logState.backdrop = { src, type, key };
+      await queueLogWrite();
+      if (old && old.src !== src) deleteMedia(old.src);
+      input.value = "";
+      refreshBackdropUi();
+      showToast(`Backdrop saved. Press ${key.toUpperCase()} to show it.`);
+    }
+
+    async function removeBackdrop() {
+      const old = logState.backdrop;
+      if (!old) return;
+      logState.backdrop = null;
+      await queueLogWrite();
+      deleteMedia(old.src);
+      refreshBackdropUi();
+      showToast("Backdrop removed");
+    }
+
+    document.getElementById("backdrop-save-btn").addEventListener("click", saveBackdrop);
+    document.getElementById("backdrop-remove-btn").addEventListener("click", removeBackdrop);
+    window.addEventListener("keydown", (e) => {
+      const ov = document.getElementById("backdrop-overlay");
+      if (ov && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); ov.remove(); return; }
+      if (!adminUnlocked || !logState.backdrop || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key.toLowerCase() !== logState.backdrop.key) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      toggleBackdrop();
+    }, true);
+
+    /* ---------- Guessing game: shortcut -> dialogue, Right arrow -> answer background ---------- */
+    let gameStage = null;
+
+    function refreshGameUi() {
+      const g = logState.game, st = document.getElementById("game-status");
+      if (!st) return;
+      if (!g) { st.textContent = "No game saved."; return; }
+      const have = g.rounds.filter((r) => r.answer).length;
+      st.textContent = `${g.rounds.length} rounds (${have} answer backgrounds). Next: ${g.next >= g.rounds.length ? "finished" : "round " + (g.next + 1)}. Shortcut key: ${g.key.toUpperCase()}`;
+      const k = document.getElementById("game-key"), t = document.getElementById("game-lines"), n = document.getElementById("game-next");
+      if (k && document.activeElement !== k) k.value = g.key;
+      if (t && document.activeElement !== t) t.value = g.rounds.map((r) => r.text).join("\n");
+      if (n && document.activeElement !== n) n.value = Math.min(g.next + 1, g.rounds.length);
+    }
+
+    function gameClose(advance) {
+      const ov = document.getElementById("game-overlay");
+      if (ov) ov.remove();
+      gameStage = null;
+      if (advance && logState.game) { logState.game.next++; queueLogWrite(); refreshGameUi(); }
+    }
+
+    async function gameRender() {
+      const g = logState.game, r = g.rounds[g.next];
+      let ov = document.getElementById("game-overlay");
+      if (!ov) {
+        ov = document.createElement("div");
+        ov.id = "game-overlay";
+        ov.style.cssText = "position:fixed;inset:0;z-index:99997;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6vw;text-align:center;font-family:inherit;";
+        document.body.appendChild(ov);
+      }
+      ov.innerHTML = "";
+      if (gameStage === "q") {
+        const lab = document.createElement("div");
+        lab.textContent = `Guess #${g.next + 1}`;
+        lab.style.cssText = "font-size:clamp(16px,2vw,28px);letter-spacing:.2em;text-transform:uppercase;color:#e50914;margin-bottom:3vh;";
+        const t = document.createElement("div");
+        t.textContent = r.text || "...";
+        t.style.cssText = "font-size:clamp(28px,5.5vw,84px);font-weight:700;line-height:1.25;max-width:90vw;white-space:pre-wrap;";
+        ov.append(lab, t);
+      } else {
+        const url = r.answer ? await resolveOfflineRefToUrl(r.answer) : "";
+        if (gameStage !== "a" || !document.getElementById("game-overlay")) return;
+        if (!url) { showToast("No answer background for this round"); gameClose(true); return; }
+        ov.style.padding = "0";
+        const img = document.createElement("img");
+        img.src = url;
+        img.style.cssText = "width:100%;height:100%;object-fit:contain;";
+        ov.appendChild(img);
+      }
+    }
+
+    function gameKeyOk(key) {
+      if (!/^[a-z0-9]$/.test(key) || "pmfa".includes(key) || (logState.backdrop && logState.backdrop.key === key) || (logState.wifi && logState.wifi.key === key)) {
+        showToast("Pick a different shortcut key (not P, M, F, A or the backdrop key)");
+        return false;
+      }
+      return true;
+    }
+
+    async function saveGame() {
+      if (!fsDir) { showToast("Connect the data folder first"); return; }
+      const key = (document.getElementById("game-key").value || "g").toLowerCase().slice(0, 1);
+      if (!gameKeyOk(key)) return;
+      const input = document.getElementById("game-files");
+      const lines = document.getElementById("game-lines").value.split("\n").map((x) => x.trim()).filter(Boolean);
+      const files = [...input.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      const old = logState.game;
+      let answers = old ? old.rounds.map((r) => r.answer) : [];
+      if (files.length) {
+        try { answers = []; for (const f of files) answers.push((await storeMedia(f, "answer")).ref); }
+        catch (e) { showToast("Could not store the files. Nothing saved."); return; }
+      }
+      const n = Math.max(lines.length, answers.length);
+      if (!n) { showToast("Add dialogues or answer backgrounds first"); return; }
+      const rounds = Array.from({ length: n }, (_, i) => ({ text: lines[i] || "", answer: answers[i] || "" }));
+      logState.game = { key, next: old ? Math.min(old.next, n) : 0, rounds };
+      await queueLogWrite();
+      if (old) old.rounds.forEach((r) => { if (r.answer && !rounds.some((x) => x.answer === r.answer)) deleteMedia(r.answer); });
+      input.value = "";
+      refreshGameUi();
+      showToast(`Game saved: ${n} rounds. Press ${key.toUpperCase()} to show round ${logState.game.next + 1}.`);
+    }
+
+    document.getElementById("game-save-btn").addEventListener("click", saveGame);
+    document.getElementById("game-next-btn").addEventListener("click", () => {
+      const g = logState.game;
+      if (!g) return;
+      g.next = Math.max(0, Math.min(g.rounds.length, (parseInt(document.getElementById("game-next").value, 10) || 1) - 1));
+      queueLogWrite(); refreshGameUi();
+    });
+    document.getElementById("game-remove-btn").addEventListener("click", async () => {
+      const old = logState.game;
+      if (!old) return;
+      logState.game = null;
+      await queueLogWrite();
+      old.rounds.forEach((r) => deleteMedia(r.answer));
+      refreshGameUi();
+      showToast("Game removed");
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const g = logState.game;
+      if (!g || e.ctrlKey || e.metaKey || e.altKey) return;
+      const open = !!document.getElementById("game-overlay");
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (!open && (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT")) return;
+      const introEl = document.getElementById("notflix-intro");
+      const intro = introEl.classList.contains("active") && !introEl.classList.contains("fade-out");
+      let handled = true;
+      if (open && e.key === "Escape") gameClose(gameStage === "a");
+      else if (open && e.key === "ArrowRight") { if (gameStage === "q") { gameStage = "a"; gameRender(); } else gameClose(true); }
+      else if (open && e.key === "ArrowLeft") { if (gameStage === "a") { gameStage = "q"; gameRender(); } }
+      else if (e.key.toLowerCase() === g.key && !e.repeat && !intro) {
+        if (open) gameClose(gameStage === "a");
+        else if (!g.rounds.length || g.next >= g.rounds.length) showToast(`All ${g.rounds.length} rounds are done. Admin > Settings > "Set next round" to 1 to restart.`);
+        else {
+          closeFullscreenPlayer(); closeDetailModal();
+          gameStage = "q"; gameRender();
+        }
+      } else handled = false;
+      if (open && !handled && ["Enter", " "].includes(e.key)) handled = true;
+      if (handled) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+
+    /* ---------- Wi-Fi popup game ---------- */
+    let wifiStage = 0, wifiAudio = null, wifiDraft = null, wifiDirty = false, wifiToken = 0;
+    const wfEl = (id) => document.getElementById(id);
+    const wfEsc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const wfBlank = () => ({ text: "", answer: "", audio: "", pic: "", audioFile: null, picFile: null });
+
+    (function wifiStyles() {
+      const st = document.createElement("style");
+      st.textContent = `
+      #wifi-overlay{position:fixed;inset:0;z-index:99996;display:flex;align-items:center;justify-content:center;background:rgba(5,5,10,.8);backdrop-filter:blur(14px);color:#fff;font-family:inherit;animation:wfFade .25s}
+      .wf-card{width:min(460px,90vw);background:linear-gradient(160deg,#1d1d26,#111117);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:34px 30px;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.65);animation:wfPop .4s cubic-bezier(.2,1.4,.4,1)}
+      .wf-card h2{margin:0 0 8px;font-size:1.7rem}.wf-card p{margin:0 0 18px;color:#b5b5c0;line-height:1.5}
+      .wf-ico{margin-bottom:10px}
+      .wf-field{display:flex;justify-content:space-between;align-items:center;background:#0c0c11;border:1px solid #2c2c38;border-radius:10px;padding:13px 16px;margin-bottom:10px;text-align:left}
+      .wf-field span{color:#8a8a98;font-size:.75rem;text-transform:uppercase;letter-spacing:.1em}
+      .wf-btn{margin-top:10px;padding:14px;border-radius:10px;background:#e50914;font-weight:700;letter-spacing:.04em}.wf-btn.off{opacity:.5}
+      .wf-quote{background:#0c0c11;border:1px solid #2c2c38;border-left:4px solid #e50914;border-radius:10px;padding:18px;font-size:clamp(1.1rem,2.2vw,1.6rem);line-height:1.45;text-align:left;margin-bottom:14px;white-space:pre-wrap}
+      .wf-eq{display:flex;gap:4px;justify-content:center;align-items:flex-end;height:34px;margin-bottom:10px}
+      .wf-eq i{width:6px;height:8px;background:#e50914;border-radius:3px;animation:wfEq .9s infinite ease-in-out}
+      .wf-eq i:nth-child(2){animation-delay:.12s}.wf-eq i:nth-child(3){animation-delay:.24s}.wf-eq i:nth-child(4){animation-delay:.36s}.wf-eq i:nth-child(5){animation-delay:.48s}
+      .wf-eq.paused i{animation-play-state:paused}
+      .wf-bad{color:#ff5a5f;font-weight:700;height:22px;margin-bottom:4px}
+      .wf-ok{background:#fff;color:#1b1b1f}.wf-ok h2{color:#0b8043}.wf-ok p{color:#5f6368}
+      .wf-check{width:88px;height:88px;border-radius:50%;background:#0f9d58;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;animation:wfPulse 1s ease-out}
+      .wf-check path{stroke-dasharray:36;stroke-dashoffset:36;animation:wfDraw .5s .3s forwards}
+      .wf-pic{width:170px;height:170px;object-fit:cover;border-radius:18px;margin:4px auto 16px;display:block;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+      .wf-row{display:flex;justify-content:space-between;font-size:.9rem;color:#5f6368;padding:9px 0;border-top:1px solid #ececec}.wf-row b{color:#1b1b1f}
+      .wf-shake{animation:wfShake .45s}
+      .wf-input{background:transparent;border:0;outline:0;color:#fff;font:inherit;font-size:1.05rem;text-align:right;width:62%;letter-spacing:.14em}
+      .wf-input::placeholder{letter-spacing:0;color:#6c6c7a}
+      #wf-connect,#wf-back{cursor:pointer}
+      .wf-hint{margin-top:12px;padding:12px;border:1px solid #3a3a48;border-radius:10px;color:#e6e6ee;cursor:pointer;font-weight:600}
+      .wf-hint:hover{background:#262630}
+      @keyframes wfFade{from{opacity:0}to{opacity:1}}
+      @keyframes wfPop{from{transform:scale(.85) translateY(20px);opacity:0}to{transform:none;opacity:1}}
+      @keyframes wfEq{0%,100%{height:8px}50%{height:32px}}
+      @keyframes wfPulse{0%{transform:scale(.4);box-shadow:0 0 0 0 rgba(15,157,88,.6)}70%{transform:scale(1);box-shadow:0 0 0 28px rgba(15,157,88,0)}100%{box-shadow:0 0 0 0 rgba(15,157,88,0)}}
+      @keyframes wfDraw{to{stroke-dashoffset:0}}
+      @keyframes wfShake{0%,100%{transform:none}20%{transform:translateX(-14px)}40%{transform:translateX(12px)}60%{transform:translateX(-8px)}80%{transform:translateX(6px)}}`;
+      document.head.appendChild(st);
+    })();
+
+    function wifiBeep(freqs) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        let t = ctx.currentTime;
+        freqs.forEach((f) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+          g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+          o.start(t); o.stop(t + 0.25); t += 0.18;
+        });
+        setTimeout(() => ctx.close(), 1500);
+      } catch (e) {}
+    }
+
+    function wifiStopAudio() { wifiToken++; if (wifiAudio) { wifiAudio.pause(); wifiAudio = null; } }
+
+    async function wifiPlay() {
+      wifiStopAudio();
+      const token = wifiToken, r = logState.wifi.rounds[logState.wifi.next];
+      if (!r || !r.audio) return;
+      const url = await resolveOfflineRefToUrl(r.audio);
+      if (!url || token !== wifiToken || wifiStage !== 2) return;
+      const a = new Audio(url);
+      wifiAudio = a;
+      const eq = document.querySelector("#wifi-overlay .wf-eq");
+      a.onplay = () => eq && eq.classList.remove("paused");
+      a.onpause = a.onended = () => eq && eq.classList.add("paused");
+      a.play().catch(() => {});
+    }
+
+    let wifiTyped = "";
+    const wfNorm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9\u0080-\uffff]+/g, " ").trim();
+    const wifiRound = () => logState.wifi.rounds[logState.wifi.next];
+
+    function wifiCheck(txt) {
+      const r = wifiRound(), ans = String(r.answer || "").trim();
+      if (!ans) return !!wfNorm(txt);
+      const typed = wfNorm(txt);
+      return !!typed && ans.split("|").some((x) => wfNorm(x) === typed);
+    }
+
+    function wifiRender() {
+      const w = logState.wifi, r = wifiRound();
+      let ov = wfEl("wifi-overlay");
+      if (!ov) { ov = document.createElement("div"); ov.id = "wifi-overlay"; document.body.appendChild(ov); }
+      const net = wfEsc(w.net || "NotFlix_WiFi");
+      const wifiSvg = '<svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="#fff"/><path d="M3 3l18 18" stroke="#e50914"/></svg>';
+      if (wifiStage === 1) {
+        ov.innerHTML = `<div class="wf-card" id="wf-card"><div class="wf-ico">${wifiSvg}</div><h2>Wi-Fi disconnected</h2><p>The connection to <b>${net}</b> was lost.<br>Enter the password to reconnect.</p><div class="wf-field"><span>Network</span><b>${net}</b></div><div class="wf-field"><span>Password</span><input id="wf-pass" class="wf-input" type="password" autocomplete="off" spellcheck="false" placeholder="Enter password" /></div><div class="wf-bad" id="wf-bad"></div><div class="wf-btn" id="wf-connect">Connect</div><div class="wf-hint" id="wf-hint">Need a hint? Listen</div></div>`;
+        const inp = wfEl("wf-pass");
+        inp.value = wifiTyped; inp.focus();
+        inp.oninput = () => { wifiTyped = inp.value; };
+        wfEl("wf-connect").onclick = wifiSubmit;
+        wfEl("wf-hint").onclick = () => wifiGoto(2);
+      } else if (wifiStage === 2) {
+        ov.innerHTML = `<div class="wf-card" id="wf-card"><div class="wf-ico">${wifiSvg}</div><h2>Hint</h2><p>Listen carefully, then go back and enter the password for <b>${net}</b>.</p><div class="wf-eq"><i></i><i></i><i></i><i></i><i></i></div><div class="wf-quote">&ldquo;${wfEsc(r.text || "...")}&rdquo;</div><div class="wf-btn" id="wf-back">Back to password</div></div>`;
+        wfEl("wf-back").onclick = () => wifiGoto(1);
+      } else {
+        const ref = String(Math.floor(Math.random() * 9e11) + 1e11);
+        const shown = String(r.answer || "").split("|")[0].trim() || "Wi-Fi reconnected";
+        ov.innerHTML = `<div class="wf-card wf-ok"><div class="wf-check"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Correct! Connected</h2><p>${wfEsc(shown)}</p><div id="wf-pic"></div><div class="wf-row"><span>Network</span><b>${net}</b></div><div class="wf-row"><span>Status</span><b style="color:#0b8043">Reconnected</b></div><div class="wf-row"><span>Time</span><b>${wfEsc(new Date().toLocaleString())}</b></div><div class="wf-row"><span>Reference</span><b>${ref}</b></div></div>`;
+        if (r.pic) resolveOfflineRefToUrl(r.pic).then((url) => {
+          const box = wfEl("wf-pic");
+          if (!url || !box || wifiStage !== 3) return;
+          const im = document.createElement("img"); im.className = "wf-pic"; im.src = url; box.appendChild(im);
+        });
+      }
+    }
+
+    function wifiClose(advance) {
+      const o = wfEl("wifi-overlay"); if (o) o.remove();
+      wifiStopAudio(); wifiStage = 0; wifiTyped = "";
+      if (advance && logState.wifi) { logState.wifi.next++; queueLogWrite(); refreshWifiUi(); }
+    }
+
+    function wifiGoto(n) {
+      wifiStopAudio(); wifiStage = n;
+      if (n === 1) wifiTyped = wifiTyped || "";
+      wifiRender();
+      if (n === 2) wifiPlay();
+      if (n === 3) wifiBeep([660, 880, 1320]);
+    }
+
+    function wifiSubmit() {
+      const inp = wfEl("wf-pass");
+      if (wifiStage !== 1) return;
+      if (wifiCheck(inp ? inp.value : wifiTyped)) { wifiTyped = ""; wifiGoto(3); } else wifiWrong();
+    }
+
+    function wifiFinish() { wifiClose(true); closeFullscreenPlayer(); closeDetailModal(); }
+
+    function wifiWrong() {
+      const c = wfEl("wf-card"), b = wfEl("wf-bad"), inp = wfEl("wf-pass");
+      if (!c) return;
+      c.classList.remove("wf-shake"); void c.offsetWidth; c.classList.add("wf-shake");
+      wifiTyped = ""; if (inp) { inp.value = ""; inp.focus(); }
+      if (b) { b.textContent = "Incorrect password. Try again!"; setTimeout(() => { if (b) b.textContent = ""; }, 1800); }
+      wifiBeep([200, 160]);
+    }
+
+    function renderWifiRows() {
+      const box = wfEl("wifi-rows");
+      if (!box) return;
+      box.innerHTML = "";
+      wifiDraft.forEach((d, i) => {
+        const row = document.createElement("div");
+        row.style.cssText = "border:1px solid #333;border-radius:8px;padding:10px;margin-bottom:10px;";
+        row.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">Round ${i + 1}</div>
+          <label style="font-size:.8rem;">Dialogue</label><textarea rows="2" style="width:100%;" data-f="text"></textarea>
+          <label style="font-size:.8rem;">Password = the answer the operator types (use | between alternatives; the first one is shown on the confirmation page)</label><input type="text" style="width:100%;" data-f="answer" />
+          <label style="font-size:.8rem;">Dialogue audio ${d.audio ? "(saved; choose a file to replace)" : "(none yet)"}</label><input type="file" accept="audio/*" data-f="audioFile" />
+          <label style="font-size:.8rem;">Picture for the payment popup ${d.pic ? "(saved; choose a file to replace)" : "(none yet)"}</label><input type="file" accept="image/*" data-f="picFile" />
+          <button type="button" class="btn-dark" data-f="rm" style="margin-top:8px;">Remove round</button>`;
+        row.querySelector('[data-f="text"]').value = d.text;
+        row.querySelector('[data-f="answer"]').value = d.answer;
+        row.querySelectorAll("[data-f]").forEach((el) => {
+          const f = el.dataset.f;
+          if (f === "rm") el.onclick = () => { wifiDraft.splice(i, 1); wifiDirty = true; renderWifiRows(); };
+          else if (f.endsWith("File")) el.onchange = () => { d[f] = el.files[0] || null; wifiDirty = true; };
+          else el.oninput = () => { d[f] = el.value; wifiDirty = true; };
+        });
+        box.appendChild(row);
+      });
+    }
+
+    function refreshWifiUi() {
+      const w = logState.wifi, st = wfEl("wifi-status");
+      if (!st) return;
+      st.textContent = w ? `${w.rounds.length} rounds. Next: ${w.next >= w.rounds.length ? "finished" : "round " + (w.next + 1)}. Shortcut key: ${w.key.toUpperCase()}` : "No Wi-Fi game saved.";
+      if (wifiDirty) return;
+      wifiDraft = w ? w.rounds.map((r) => ({ ...r, audioFile: null, picFile: null })) : [wfBlank()];
+      const k = wfEl("wifi-key"), n = wfEl("wifi-net"), nx = wfEl("wifi-next");
+      if (w) { if (document.activeElement !== k) k.value = w.key; if (document.activeElement !== n) n.value = w.net; if (document.activeElement !== nx) nx.value = Math.min(w.next + 1, w.rounds.length); }
+      renderWifiRows();
+    }
+
+    async function saveWifi() {
+      if (!fsDir) { showToast("Connect the data folder first"); return; }
+      const key = (wfEl("wifi-key").value || "w").toLowerCase().slice(0, 1);
+      if (!/^[a-z0-9]$/.test(key) || "pmfarx".includes(key) || (logState.backdrop && logState.backdrop.key === key) || (logState.game && logState.game.key === key)) { showToast("Pick a different shortcut key"); return; }
+      const old = logState.wifi, rounds = [];
+      try {
+        for (const d of wifiDraft) {
+          if (!d.text.trim() && !d.answer.trim() && !d.audio && !d.pic && !d.audioFile && !d.picFile) continue;
+          const audio = d.audioFile ? (await storeMedia(d.audioFile, "wifi-audio")).ref : d.audio;
+          const pic = d.picFile ? (await storeMedia(d.picFile, "wifi-pic")).ref : d.pic;
+          rounds.push({ text: d.text.trim(), answer: d.answer.trim(), audio, pic });
+        }
+      } catch (e) { showToast("Could not store a file. Nothing saved."); return; }
+      if (!rounds.length) { showToast("Add at least one round"); return; }
+      logState.wifi = { key, net: wfEl("wifi-net").value.trim() || "NotFlix_WiFi", next: old ? Math.min(old.next, rounds.length) : 0, rounds };
+      await queueLogWrite();
+      if (old) old.rounds.forEach((r) => [r.audio, r.pic].forEach((ref) => { if (ref && !rounds.some((x) => x.audio === ref || x.pic === ref)) deleteMedia(ref); }));
+      wifiDirty = false; refreshWifiUi();
+      showToast(`Wi-Fi game saved: ${rounds.length} rounds. Press ${key.toUpperCase()} to start round ${logState.wifi.next + 1}.`);
+    }
+
+    wfEl("wifi-add-btn").addEventListener("click", () => { wifiDraft.push(wfBlank()); wifiDirty = true; renderWifiRows(); });
+    wfEl("wifi-save-btn").addEventListener("click", saveWifi);
+    wfEl("wifi-next-btn").addEventListener("click", () => {
+      const w = logState.wifi; if (!w) return;
+      w.next = Math.max(0, Math.min(w.rounds.length, (parseInt(wfEl("wifi-next").value, 10) || 1) - 1));
+      queueLogWrite(); refreshWifiUi();
+    });
+    wfEl("wifi-remove-btn").addEventListener("click", async () => {
+      const old = logState.wifi; if (!old) return;
+      logState.wifi = null; await queueLogWrite();
+      old.rounds.forEach((r) => { deleteMedia(r.audio); deleteMedia(r.pic); });
+      wifiDirty = false; refreshWifiUi(); showToast("Wi-Fi game removed");
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const w = logState.wifi;
+      if (!w || e.ctrlKey || e.metaKey || e.altKey) return;
+      const open = !!wfEl("wifi-overlay");
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (!open && (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT")) return;
+      const introEl = wfEl("notflix-intro");
+      const intro = introEl.classList.contains("active") && !introEl.classList.contains("fade-out");
+      const k = e.key.toLowerCase();
+      let handled = true;
+      if (open) {
+        if (wifiStage === 1) {
+          if (e.key === "Escape") { if (!e.repeat) wifiClose(false); }
+          else if (e.key === "Enter") { if (!e.repeat) wifiSubmit(); }
+          else if (e.key === "Tab") { if (!e.repeat) wifiGoto(2); }
+          else {
+            /* typing: keep every other shortcut away, but let the character reach the password box */
+            const inp = wfEl("wf-pass");
+            if (inp && document.activeElement !== inp) inp.focus();
+            e.stopImmediatePropagation();
+            return;
+          }
+        } else if (wifiStage === 2) {
+          if (e.key === "Escape" || e.key === "ArrowLeft" || e.key === "Backspace") { if (!e.repeat) wifiGoto(1); }
+          else if (k === "r") { if (!e.repeat) wifiPlay(); }
+          else if (e.key === " ") { if (wifiAudio && !e.repeat) wifiAudio.paused ? wifiAudio.play().catch(() => {}) : wifiAudio.pause(); }
+          else handled = e.key === "Enter" || e.key === "ArrowRight";
+        } else {
+          if (e.key === "ArrowRight" || e.key === "Enter") { if (!e.repeat) wifiFinish(); }
+          else if (e.key === "ArrowLeft") { if (!e.repeat) { wifiTyped = ""; wifiGoto(1); } }
+          else if (e.key === "Escape" || k === w.key) { if (!e.repeat) wifiClose(true); }
+          else handled = false;
+        }
+      } else if (k === w.key && !e.repeat && !intro) {
+        if (w.next >= w.rounds.length) showToast(`All ${w.rounds.length} Wi-Fi rounds are done. Admin > Settings > "Set next round" to 1 to restart.`);
+        else { closeFullscreenPlayer(); closeDetailModal(); wifiTyped = ""; wifiStage = 1; wifiRender(); wifiBeep([660, 440]); }
+      } else handled = false;
+      if (handled) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+
+    /* ---------- Data folder: notflix_log.txt + media/ next to index.html ---------- */
+    const LOG_NAME = "notflix_log.txt";
+    let logChain = Promise.resolve();
+
+    function openHandleDB() {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open("notflix-fs", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("h");
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    }
+    async function handleStore(mode, val) {
+      const db = await openHandleDB();
+      return new Promise((res, rej) => {
+        const st = db.transaction("h", mode === "get" ? "readonly" : "readwrite").objectStore("h");
+        const q = mode === "get" ? st.get("dir") : st.put(val, "dir");
+        q.onsuccess = () => res(q.result || null);
+        q.onerror = () => rej(q.error);
+      });
+    }
+
+    const pathOut = (v) => (typeof v === "string" ? v.replace(/^fs:/, "") : v);
+    const pathIn = (v) => (typeof v === "string" && v.startsWith("media/") ? "fs:" + v : v);
+    function mapPaths(show, fn) {
+      const c = { ...show };
+      ["image", "video", "music"].forEach((k) => { if (c[k]) c[k] = fn(c[k]); });
+      if (Array.isArray(c.slides)) c.slides = c.slides.map((x) => ({ ...x, src: fn(x.src) }));
+      return c;
+    }
+
+    function queueLogWrite() {
+      if (logState.catalog) {
+        const cur = logState.catalog;
+        logState.shows = cur.filter((x) => baseline.get(x.id) !== JSON.stringify(x));
+        logState.deleted = [...baseline.keys()].filter((id) => !cur.some((x) => x.id === id));
+      }
+      logChain = logChain.then(async () => {
+        const out = {
+          app: "NotFlix edit log (only your changes; the built-in shows are in index.html)",
+          saved: new Date().toISOString(),
+          prefs: logState.prefs,
+          categories: logState.categories || categories,
+          watchlist: logState.watchlist || Array.from(watchlist),
+          wifi: logState.wifi ? { key: logState.wifi.key, network: logState.wifi.net, next: logState.wifi.next, rounds: logState.wifi.rounds.map((r) => ({ dialogue: r.text, answer: r.answer, audio: pathOut(r.audio), picture: pathOut(r.pic) })) } : null,
+          game: logState.game ? { key: logState.game.key, next: logState.game.next, rounds: logState.game.rounds.map((r) => ({ text: r.text, answer: pathOut(r.answer) })) } : null,
+          backdrop: logState.backdrop ? { path: pathOut(logState.backdrop.src), type: logState.backdrop.type, key: logState.backdrop.key } : null,
+          deletedDefaultShowIds: logState.deleted,
+          shows: logState.shows.map((x) => mapPaths(x, pathOut))
+        };
+        const fh = await fsDir.getFileHandle(LOG_NAME, { create: true });
+        const w = await fh.createWritable();
+        await w.write(JSON.stringify(out, null, 2));
+        await w.close();
+        setAdminSyncStatus(`Saved to ${LOG_NAME} at ${new Date().toLocaleTimeString()}`, "#46d369");
+      }).catch((e) => {
+        showToast("Could not write " + LOG_NAME + ": " + (e && e.message));
+        setAdminSyncStatus("Write to " + LOG_NAME + " FAILED", "#ff9f43");
+      });
+      return logChain;
+    }
+
+    async function connectFolder(dir) {
+      fsDir = dir;
+      const fh = await dir.getFileHandle(LOG_NAME, { create: true });
+      const text = (await (await fh.getFile()).text()).trim();
+      if (text) {
+        const L = JSON.parse(text);
+        const gone = new Set(L.deletedDefaultShowIds || []);
+        const edits = new Map((L.shows || []).map((x) => [x.id, mapPaths(x, pathIn)]));
+        const list = catalog.filter((x) => !gone.has(x.id)).map((x) => edits.get(x.id) || x);
+        edits.forEach((x, id) => { if (!baseline.has(id)) list.push(x); });
+        catalog.length = 0; catalog.push(...list);
+        if (Array.isArray(L.categories) && L.categories.length) { categories.length = 0; categories.push(...L.categories); }
+        watchlist.clear(); (L.watchlist || []).forEach((id) => watchlist.add(id));
+        logState.prefs = L.prefs || {};
+        const wf = L.wifi;
+        logState.wifi = wf && Array.isArray(wf.rounds) ? { key: String(wf.key || "w").toLowerCase().slice(0, 1), net: String(wf.network || "NotFlix_WiFi"), next: Math.max(0, parseInt(wf.next, 10) || 0), rounds: wf.rounds.map((r) => ({ text: String((r && r.dialogue) || ""), answer: String((r && r.answer) || ""), audio: pathIn((r && r.audio) || ""), pic: pathIn((r && r.picture) || "") })) } : null;
+        const gm = L.game;
+        logState.game = gm && Array.isArray(gm.rounds) ? { key: String(gm.key || "g").toLowerCase().slice(0, 1), next: Math.max(0, parseInt(gm.next, 10) || 0), rounds: gm.rounds.map((r) => ({ text: String((r && r.text) || ""), answer: pathIn((r && r.answer) || "") })) } : null;
+        const bd = L.backdrop;
+        logState.backdrop = bd && bd.path ? { src: pathIn(bd.path), type: bd.type === "video" ? "video" : "image", key: String(bd.key || "b").toLowerCase().slice(0, 1) } : null;
+        logState.shows = L.shows || []; logState.deleted = L.deletedDefaultShowIds || [];
+        if (typeof logState.prefs.throbberEnabled === "boolean") throbberEnabled = logState.prefs.throbberEnabled;
+        if (logState.prefs.throbberSeconds) throbberSeconds = logState.prefs.throbberSeconds;
+      } else {
+        /* First run: bring over anything saved earlier in this browser */
+        try {
+          const old = JSON.parse(localStorage.getItem(STORAGE_CATALOG) || "null");
+          if (Array.isArray(old)) {
+            catalog.length = 0; catalog.push(...old);
+            const oc = JSON.parse(localStorage.getItem(STORAGE_CATEGORIES) || "null");
+            if (Array.isArray(oc) && oc.length) { categories.length = 0; categories.push(...oc); }
+            watchlist.clear(); (JSON.parse(localStorage.getItem(STORAGE_WATCHLIST) || "[]")).forEach((id) => watchlist.add(id));
+            logState.catalog = old;
+            showToast("Earlier browser edits were copied into " + LOG_NAME);
+          }
+        } catch (e) {}
+        logState.catalog = logState.catalog || null;
+        await queueLogWrite();
+      }
+      applyPosters(catalog);
+      syncCategoriesWithCatalog();
+      const cbtn = document.getElementById("connect-folder-btn");
+      cbtn.textContent = `Connected: ${dir.name}`;
+      cbtn.disabled = true;
+      document.getElementById("forget-folder-btn").style.display = "";
+      document.getElementById("folder-status").textContent = `Using ${LOG_NAME} and the media folder inside "${dir.name}".`;
+      refreshBackdropUi();
+      setAdminSyncStatus(`Using ${LOG_NAME} in folder "${dir.name}"`, "#46d369");
+      renderCatalog(); renderHero(); renderNotifications(); updateWatchlistCount(); renderAdminList(); renderAdminGenres();
+      restartHeroRotation();
+      await hydrateOfflineCatalogMedia();
+    }
+
+    (function setupFolderButton() {
+      const btn = document.getElementById("connect-folder-btn");
+      const fail = (e) => { if (!e || e.name !== "AbortError") showToast("Could not use the folder: " + (e && e.message)); };
+      btn.addEventListener("click", async () => {
+        if (!window.showDirectoryPicker) { alert("This needs Chrome or Edge to read and write the log file."); return; }
+        try {
+          let dir = await handleStore("get");
+          if (dir && (await dir.requestPermission({ mode: "readwrite" })) !== "granted") dir = null;
+          if (!dir) { dir = await window.showDirectoryPicker({ mode: "readwrite" }); await handleStore("put", dir); }
+          await connectFolder(dir);
+          /* Now that the log (and passcode) is loaded, reopen the console through the passcode check */
+          closeAdminPanel();
+          openAdminPanel("settings");
+        } catch (e) { fail(e); }
+      });
+      document.getElementById("forget-folder-btn").addEventListener("click", async () => {
+        try { await handleStore("put", null); } catch (e) {}
+        location.reload();
+      });
+      handleStore("get").then(async (dir) => {
+        if (dir) btn.textContent = "Reconnect data folder";
+        if (dir && (await dir.queryPermission({ mode: "readwrite" })) === "granted") await connectFolder(dir);
+      }).catch(() => {});
+    })();
 
     renderProfileMenu();
     renderNotifications();
@@ -6494,7 +6968,7 @@
     if (IS_OFFLINE_BUNDLE) {
       setAdminSyncStatus("Offline Single-File Bundle Mode • Ready with 0 internet", "#46d369");
     } else {
-      pullFromSupabase(true);
+      setAdminSyncStatus("Not connected: click Connect data folder", "#ff9f43");
     }
     playNotflixIntro(null, true);
   </script>
